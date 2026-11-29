@@ -1232,6 +1232,9 @@ public class ResidenceManager implements ResidenceInterface {
             if (lastSeenLine != null) {
                 lm.showMessage(sender, lastSeenLine);
             }
+            if (com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(res.getTopParent())) {
+                lm.Residence_PermanentProtected.sendMessage(sender);
+            }
 
             rm = new RawMessage();
 
@@ -1241,6 +1244,9 @@ public class ResidenceManager implements ResidenceInterface {
             lm.showMessage(sender, resNameOwner);
             if (lastSeenLine != null) {
                 lm.showMessage(sender, lastSeenLine);
+            }
+            if (com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(res.getTopParent())) {
+                lm.Residence_PermanentProtected.sendMessage(sender);
             }
             lm.showMessage(sender, worldInfo);
             lm.showMessage(sender, ResFlagMsg);
@@ -1398,11 +1404,20 @@ public class ResidenceManager implements ResidenceInterface {
         }
 
         for (Entry<String, ClaimedResidence> res : (new TreeMap<String, ClaimedResidence>(residences)).entrySet()) {
-
-            Object t = worldmap.get(res.getValue().getWorldName());
-
-            if (t == null)
+            String resWorld = res.getValue().getWorldName();
+            if (resWorld == null)
                 continue;
+
+            Object t = worldmap.get(resWorld);
+
+            if (t == null) {
+                if (plugin.getConfigManager().isLoadEveryWorld()) {
+                    t = new LinkedHashMap<String, Object>();
+                    worldmap.put(resWorld, t);
+                } else {
+                    continue;
+                }
+            }
 
             Map<String, Object> resmap = (Map<String, Object>) t;
 

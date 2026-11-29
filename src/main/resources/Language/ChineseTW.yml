@@ -316,6 +316,7 @@ Language:
     ArchivedInfo: '&e狀態：&c原領主太久沒上線，目前由系統暫管中 &7（原擁有者：&6%1&7）'
     ArchivedInfoUnknown: '&e狀態：&c原領主太久沒上線，目前由系統暫管中'
     OwnerLastSeen: '&e領地主上次上線：&6%1'
+    PermanentProtected: '&e永久保存：&a已啟用 &7（永不自動暫管／清理）'
     ArchivedOwnerLastSeen: '&e原領地主上次上線：&6%1'
     ArchivedOwnerUnset: '&e原領地主：&c尚未設定 &7（管理員可用 &6/res cleanup setowner %1 <玩家> &7補登）'
     ArchivedAtInfo: '&e進入暫管時間：&6%1'
@@ -466,6 +467,7 @@ Language:
       Owner: '&7擁有者：&f%1'
       LastSeen: '&7上次上線：%1'
       OriginalLastSeen: '&7原領主上次上線：%1'
+      PermanentProtected: '&b★ 永久保存 &7（永不自動暫管）'
       FlagHiddenState: '&7公開清單隱藏（hidden）：%1'
       Server: '&7伺服器：&b%1%2'
       World: '&7世界：&f%1 &8(%2, %3, %4)'
@@ -569,6 +571,14 @@ Language:
       AuctionActiveLore:
       - '&7這個領地正在拍賣凍結中。'
       - '&e點擊查看即時出價與管理選項。'
+      KeepName: '&b永久保存（永不暫管）'
+      KeepCurrent: '&7目前狀態：%1'
+      KeepEnabledTag: '&a已啟用（永不自動暫管／清理）'
+      KeepDisabledTag: '&7未啟用（依正常清理規則）'
+      KeepLore:
+      - '&7開啟後此領地將永久保留，'
+      - '&7不會因領主久未上線而被自動暫管或刪除。'
+      - '&e點擊：&f切換永久保存狀態'
     Subzones:
       Title: '&3子領地清單：&f%1 &8(%2/%3)'
       EmptyName: '&7目前沒有子領地'
@@ -956,6 +966,13 @@ Language:
       Cleared: '&a(´-ω-`) 已清除領地 &e%1 &a的原領地主紀錄。'
     Archive:
       Success: '&a(๑•̀ㅂ•́)و✧ 已將領地 &e%1 &a轉交給 &6%2 &a暫管（原有權限旗標完整保留）。'
+    Keep:
+      Enabled: '&a(๑•̀ㅂ•́)و✧ 已將領地 &e%1 &a設為永久保存！之後絕不會被自動暫管或清理。'
+      Disabled: '&e(´-ω-`) 已取消領地 &6%1 &e的永久保存保護，將恢復依正常清理規則處理。'
+      SaveFailed: '&c(╬☉д⊙) 領地 &e%1 &c的永久保存狀態已在記憶體更新，但寫入資料庫／存檔失敗！請檢查主控台錯誤再重啟伺服器，以免設定遺失。'
+      DisabledGlobally: '&c(´･_･`) 永久保存旗標（nocleanup）已在 flags.yml 的 TotalFlagDisabling 中全域停用。'
+      ListHeader: '&6=== 永久保存（永不暫管）領地清單（共 &e%1 &6個）==='
+      ListEmpty: '&7(っ´ω`c) 本伺服器目前沒有設定永久保存的領地。'
   Audit:
     NotReady: '&c(╬☉д⊙) 領地稽核還原資料庫尚未就緒。'
     Header:
@@ -2032,6 +2049,12 @@ CommandHelp:
               Description: 允許好友或玩家無視最小領地間隔，直接在你的領地旁邊建立或擴展領地
               Info:
               - '&e用法：&6/res neighbor [領地名稱] <玩家|*> [true/false/remove]'
+            nocleanup:
+              Translated: 永久保存／永不暫管（nocleanup）
+              Description: 標記此領地永久保存，永不因領地主久未上線而被自動暫管或清理
+              Info:
+              - '&e用法：&6/res cleanup keep <領地名稱> [on|off]'
+              - '&e或：&6/resadmin set <領地名稱> nocleanup true/remove'
             nanimals:
               Translated: 原版生物生成（nanimals）
               Description: 允許或禁止原版生物生成
@@ -2663,7 +2686,9 @@ CommandHelp:
           - '&e用法：&6/res cleanup import [all|plan|husksync] [dryrun] &7- 從 Plan／HuskSync 補齊缺少的上次上線時間（含保管原領主）'
           - '&e用法：&6/res cleanup setowner <領地> <玩家ID|UUID|clear> [顯示名稱] &7- 手動設定或清除 Server_Unclaimed 原領地主'
           - '&e用法：&6/res cleanup archive <領地> [玩家ID|UUID] [顯示名稱] &7- 一鍵將領地轉為暫管並設定原領地主'
-          Description: 管理暫管領地原領地主與匯入外部最後上線紀錄
+          - '&e用法：&6/res cleanup keep <領地> [on|off] &7- 標記領地為永久保存（永不自動暫管／清理）'
+          - '&e用法：&6/res cleanup keeplist &7- 列出所有永久保存中的領地'
+          Description: 管理暫管領地原領地主、永久保存保護與匯入外部最後上線紀錄
         neighbor:
           Info:
           - '&e用法：&6/res neighbor [領地名稱] <玩家|*> [true|false|remove]'

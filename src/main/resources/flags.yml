@@ -298,6 +298,9 @@ Global:
     # Allows players to create or expand residences closer than the minimum gap
     neighbor: true
     # Applies to: Residence
+    # Prevents residence from being auto-cleaned or transferred to custody (permanent preservation)
+    nocleanup: false
+    # Applies to: Residence
     # Allows or denys natural animal spawns
     nanimals: true
     # Applies to: Residence
@@ -558,6 +561,7 @@ Global:
     move: LEATHER_BOOTS
     nametag: NAME_TAG
     neighbor: OAK_FENCE_GATE
+    nocleanup: TOTEM_OF_UNDYING
     nanimals: COW_SPAWN_EGG
     night: BLACK_WOOL
     nmonsters: SKELETON_SPAWN_EGG

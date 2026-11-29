@@ -11,12 +11,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 
 import com.bekvon.bukkit.residence.Residence;
+import com.bekvon.bukkit.residence.containers.Flags;
 import com.bekvon.bukkit.residence.containers.ResidencePlayer;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.economy.rent.RentedLand;
 import com.bekvon.bukkit.residence.permissions.LuckPerms5Adapter;
 import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
+import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager;
 
 import net.Zrips.CMILib.Version.Version;
@@ -27,6 +29,15 @@ public class FileCleanUp {
 
     public FileCleanUp(Residence plugin) {
         this.plugin = plugin;
+    }
+
+    public static boolean isPermanentlyProtected(ClaimedResidence res) {
+        if (res == null || !Flags.nocleanup.isGlobalyEnabled())
+            return false;
+        ClaimedResidence top = res.getTopParent();
+        if (top == null || top.getPermissions() == null)
+            return false;
+        return top.getPermissions().has(Flags.nocleanup, FlagCombo.OnlyTrue);
     }
 
     public void cleanOldResidence() {
@@ -74,6 +85,7 @@ public class FileCleanUp {
         int cleaned = 0;
         int skippedUnknown = 0;
         int skippedActiveRenter = 0;
+        int skippedProtected = 0;
         try {
             for (Entry<String, ClaimedResidence> oneName : resNameList.entrySet()) {
                 ClaimedResidence res = oneName.getValue();
@@ -89,6 +101,11 @@ public class FileCleanUp {
 
                 if (res.getOwner().equalsIgnoreCase(plugin.getConfigManager().getAutoCleanUserName()))
                     continue;
+
+                if (isPermanentlyProtected(res)) {
+                    skippedProtected++;
+                    continue;
+                }
 
                 UUID ownerUuid = res.getOwnerUUID();
                 if (ownerUuid == null) {
@@ -174,6 +191,8 @@ public class FileCleanUp {
             lm.consoleMessage("Skipped " + skippedUnknown + " residences due to inability to determine owner last-seen time.");
         if (skippedActiveRenter > 0)
             lm.consoleMessage("Skipped " + skippedActiveRenter + " residences because an active renter is currently renting them.");
+        if (skippedProtected > 0)
+            lm.consoleMessage("Skipped " + skippedProtected + " permanently protected (nocleanup) residences.");
     }
 
     private long resolveEffectiveLastSeen(UUID uuid, Map<UUID, OfflinePlayer> localPlayers, Map<UUID, Long> dbLastSeen, long now) {
