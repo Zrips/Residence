@@ -118,7 +118,7 @@ public final class AuctionPermissionBackup {
     private static void applyFreezeRecursive(ClaimedResidence res) {
         ResidencePermissions perms = res.getPermissions();
         if (perms != null) {
-            perms.clearFlags();
+            perms.clearFlagsPreservingPermanent();
             perms.setFlag("move", FlagState.TRUE);
             perms.setFlag("tp", FlagState.TRUE);
             for (String flag : FREEZE_DENY_FLAGS) {
@@ -223,7 +223,7 @@ public final class AuctionPermissionBackup {
     private static void clearRecursive(ClaimedResidence res) {
         ResidencePermissions perms = res.getPermissions();
         if (perms != null) {
-            perms.clearFlags();
+            perms.clearFlagsPreservingPermanent();
             perms.applyDefaultFlags();
         }
         for (ClaimedResidence sub : res.getSubzones()) {

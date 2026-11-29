@@ -100,6 +100,7 @@ public enum Flags {
     move(CMIMaterial.LEATHER_BOOTS, FlagMode.Both, "Allows or denys movement in the residence", true),
     nametag(CMIMaterial.NAME_TAG, FlagMode.Both, "Allows or denys name tag usage", true),
     neighbor(CMIMaterial.OAK_FENCE_GATE, FlagMode.Both, "Allows players to create or expand residences closer than the minimum gap", true),
+    nocleanup(CMIMaterial.TOTEM_OF_UNDYING, FlagMode.Residence, "Prevents residence from being auto-cleaned or transferred to custody", false),
     nanimals(CMIMaterial.COW_SPAWN_EGG, FlagMode.Residence, "Allows or denys natural animal spawns", true),
     nmonsters(CMIMaterial.SKELETON_SPAWN_EGG, FlagMode.Residence, "Allows or denys natural monster spawns", true),
     night(CMIMaterial.BLACK_WOOL, FlagMode.Residence, "Sets night time in residence", true),

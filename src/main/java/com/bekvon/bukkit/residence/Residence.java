@@ -13,10 +13,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.UUID;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -1300,15 +1302,64 @@ public class Residence extends JavaPlugin {
         }
     }
 
-    public void saveResidenceDataNow() {
+    private static void saveRawRecord(File destination, String yamlContent) throws IOException {
+        Path file = destination.toPath();
+        Path directory = file.getParent();
+        Files.createDirectories(directory);
+        Path temporary = Files.createTempFile(directory, destination.getName() + ".", ".tmp");
         try {
-            saveYml();
-        } catch (Exception ex) {
-            getLogger().log(Level.WARNING, "Failed to persist residence data after cleanup", ex);
+            Files.write(temporary, yamlContent.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+            if (Files.isRegularFile(file)) {
+                Path backupDirectory = Files.createDirectories(directory.resolve("Backup"));
+                Path backup = backupDirectory.resolve(file.getFileName());
+                Path backupTemporary = Files.createTempFile(backupDirectory, destination.getName() + ".", ".tmp");
+                try {
+                    Files.copy(file, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    moveAtomicallyOrReplace(backupTemporary, backup);
+                } finally {
+                    Files.deleteIfExists(backupTemporary);
+                }
+            }
+            moveAtomicallyOrReplace(temporary, file);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 
-    private synchronized void saveYml() throws IOException {
+    public static final class SaveSnapshot {
+        private final boolean useDb;
+        private final boolean writeYaml;
+        private final String serverName;
+        private final Map<String, String> worldDocuments;
+        private final Map<String, String> auxiliaryDocuments;
+        private final Map<File, String> yamlDocuments;
+        private final Set<String> includedWorlds;
+
+        SaveSnapshot(boolean useDb, boolean writeYaml, String serverName,
+                Map<String, String> worldDocuments,
+                Map<String, String> auxiliaryDocuments,
+                Map<File, String> yamlDocuments,
+                Set<String> includedWorlds) {
+            this.useDb = useDb;
+            this.writeYaml = writeYaml;
+            this.serverName = serverName;
+            this.worldDocuments = worldDocuments;
+            this.auxiliaryDocuments = auxiliaryDocuments;
+            this.yamlDocuments = yamlDocuments;
+            this.includedWorlds = includedWorlds;
+        }
+
+        public boolean containsWorld(String worldName) {
+            return worldName != null && includedWorlds.contains(worldName);
+        }
+    }
+
+    /**
+     * 在呼叫執行緒（主執行緒）將目前所有領地與輔助資料完整序列化為不可變字串快照，
+     * 避免非同步寫入期間因 FlagPermissions / MinimizeFlags 共享參考遭並行修改而污染存檔。
+     */
+    public synchronized SaveSnapshot captureSaveSnapshot() {
         boolean useDb = databaseStorageManager != null && databaseStorageManager.isInitialized();
         boolean writeYaml = !useDb || getConfigManager().isStorageSyncWithYamlBackup();
         String serverName = getStorageServerName();
@@ -1317,7 +1368,9 @@ public class Residence extends JavaPlugin {
         File worldFolder = new File(saveFolder, "Worlds");
         Map<String, Object> savedWorlds = getResidenceManager().save();
         Map<String, String> worldDocuments = new LinkedHashMap<>();
-        Map<File, Map<String, Object>> yamlDocuments = new LinkedHashMap<>();
+        Map<File, String> yamlDocuments = new LinkedHashMap<>();
+        Set<String> includedWorlds = new HashSet<>();
+
         for (Entry<String, Object> entry : savedWorlds.entrySet()) {
             String world = entry.getKey();
             File destination = new File(worldFolder, "res_" + getSaveWorldName(world) + ".yml");
@@ -1333,10 +1386,12 @@ public class Residence extends JavaPlugin {
                 records.put("Flags", flags);
             records.put("Residences", entry.getValue());
 
+            String dumped = YMLSaveHelper.dumpToString(records);
+            includedWorlds.add(world);
             if (useDb)
-                worldDocuments.put(world, YMLSaveHelper.dumpToString(records));
+                worldDocuments.put(world, dumped);
             if (writeYaml)
-                yamlDocuments.put(destination, records);
+                yamlDocuments.put(destination, dumped);
         }
 
         Map<String, Object> economyData = Collections.singletonMap("Economy", getTransactionManager().save());
@@ -1344,36 +1399,89 @@ public class Residence extends JavaPlugin {
         Map<String, Object> permListsData = Collections.singletonMap("PermissionLists", pmanager.save());
         Map<String, Object> rentData = Collections.singletonMap("RentSystem", getRentManager().save());
 
+        String economyYaml = YMLSaveHelper.dumpToString(economyData);
+        String leasesYaml = YMLSaveHelper.dumpToString(leasesData);
+        String permListsYaml = YMLSaveHelper.dumpToString(permListsData);
+        String rentYaml = YMLSaveHelper.dumpToString(rentData);
+
+        Map<String, String> auxiliaryDocuments = new LinkedHashMap<>();
         if (useDb) {
-            try {
-                Map<String, String> auxiliaryDocuments = new LinkedHashMap<>();
-                auxiliaryDocuments.put("forsale", YMLSaveHelper.dumpToString(economyData));
-                auxiliaryDocuments.put("leases", YMLSaveHelper.dumpToString(leasesData));
-                auxiliaryDocuments.put("permlists", YMLSaveHelper.dumpToString(permListsData));
-                auxiliaryDocuments.put("rent", YMLSaveHelper.dumpToString(rentData));
-                Map<String, Map<String, String>> documents = new LinkedHashMap<>();
-                documents.put("world", worldDocuments);
-                documents.put("aux", auxiliaryDocuments);
-                databaseStorageManager.saveDocuments(serverName, documents);
-                if (crossServerManager != null && crossServerManager.isEnabled()) {
-                    crossServerManager.syncLocalIndexNow();
-                }
-            } catch (Exception ex) {
-                throw new IOException("Failed saving auxiliary data to database", ex);
-            }
+            auxiliaryDocuments.put("forsale", economyYaml);
+            auxiliaryDocuments.put("leases", leasesYaml);
+            auxiliaryDocuments.put("permlists", permListsYaml);
+            auxiliaryDocuments.put("rent", rentYaml);
         }
         if (writeYaml) {
-            for (Entry<File, Map<String, Object>> entry : yamlDocuments.entrySet())
-                saveRecord(entry.getKey(), entry.getValue());
-            saveRecord(new File(saveFolder, "forsale.yml"), economyData);
-            saveRecord(new File(saveFolder, "leases.yml"), leasesData);
-            saveRecord(new File(saveFolder, "permlists.yml"), permListsData);
-            saveRecord(new File(saveFolder, "rent.yml"), rentData);
+            yamlDocuments.put(new File(saveFolder, "forsale.yml"), economyYaml);
+            yamlDocuments.put(new File(saveFolder, "leases.yml"), leasesYaml);
+            yamlDocuments.put(new File(saveFolder, "permlists.yml"), permListsYaml);
+            yamlDocuments.put(new File(saveFolder, "rent.yml"), rentYaml);
         }
 
-        if (getConfigManager().showIntervalMessages()) {
-            System.out.println("[Residence] - Saved Residences...");
+        return new SaveSnapshot(useDb, writeYaml, serverName, worldDocuments, auxiliaryDocuments, yamlDocuments, includedWorlds);
+    }
+
+    public boolean persistSaveSnapshot(SaveSnapshot snapshot, boolean syncCrossServerIndex) {
+        if (snapshot == null)
+            return false;
+        try {
+            persistSnapshotInternal(snapshot, syncCrossServerIndex);
+            return true;
+        } catch (Exception ex) {
+            getLogger().log(Level.WARNING, "Failed to persist residence snapshot", ex);
+            return false;
         }
+    }
+
+    private final Object persistIoLock = new Object();
+
+    private void persistSnapshotInternal(SaveSnapshot snapshot, boolean syncCrossServerIndex) throws IOException {
+        synchronized (persistIoLock) {
+            if (snapshot.useDb) {
+                try {
+                    Map<String, Map<String, String>> documents = new LinkedHashMap<>();
+                    documents.put("world", snapshot.worldDocuments);
+                    documents.put("aux", snapshot.auxiliaryDocuments);
+                    databaseStorageManager.saveDocuments(snapshot.serverName, documents);
+                    if (syncCrossServerIndex && crossServerManager != null && crossServerManager.isEnabled()) {
+                        crossServerManager.syncLocalIndexNow();
+                    }
+                } catch (Exception ex) {
+                    throw new IOException("Failed saving auxiliary data to database", ex);
+                }
+            }
+            if (snapshot.writeYaml) {
+                for (Entry<File, String> entry : snapshot.yamlDocuments.entrySet()) {
+                    saveRawRecord(entry.getKey(), entry.getValue());
+                }
+            }
+            if (getConfigManager().showIntervalMessages()) {
+                System.out.println("[Residence] - Saved Residences...");
+            }
+        }
+    }
+
+    public void saveResidenceDataNow() {
+        saveResidenceDataNow(true);
+    }
+
+    public boolean saveResidenceDataNow(boolean syncCrossServerIndex) {
+        try {
+            saveYml(syncCrossServerIndex);
+            return true;
+        } catch (Exception ex) {
+            getLogger().log(Level.WARNING, "Failed to persist residence data", ex);
+            return false;
+        }
+    }
+
+    private synchronized void saveYml() throws IOException {
+        saveYml(true);
+    }
+
+    private synchronized void saveYml(boolean syncCrossServerIndex) throws IOException {
+        SaveSnapshot snapshot = captureSaveSnapshot();
+        persistSnapshotInternal(snapshot, syncCrossServerIndex);
     }
 
     public final static String saveFilePrefix = "res_";

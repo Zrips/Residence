@@ -825,6 +825,33 @@ public class ResidenceListGui implements Listener {
                 });
             }
 
+            // Slot 29: 管理員切換「永久保存／永不自動暫管」(nocleanup)
+            if (canUseAdminBatch(player, resadmin) && localRes.isTopArea() && Flags.nocleanup.isGlobalyEnabled()) {
+                boolean kept = com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(localRes);
+                List<String> keepLore = new ArrayList<>();
+                keepLore.add(lm.Gui_Manage_KeepCurrent.getMessage(
+                        kept ? lm.Gui_Manage_KeepEnabledTag.getMessage() : lm.Gui_Manage_KeepDisabledTag.getMessage()));
+                keepLore.add("");
+                keepLore.addAll(lm.Gui_Manage_KeepLore.getMessageList());
+                gui.addButton(new CMIGuiButton(29, buildControlItem(
+                        CMIMaterial.TOTEM_OF_UNDYING,
+                        lm.Gui_Manage_KeepName.getMessage(),
+                        keepLore)) {
+                    @Override
+                    public void click(GUIClickType type) {
+                        // 點擊當下嚴格重驗即時管理員權限（不依賴過期的 ResAdmin 快取開關）
+                        if (!plugin.getPermissionManager().isResidenceAdmin(player)) {
+                            com.bekvon.bukkit.residence.containers.ResAdmin.turnResAdmin(player, false);
+                            lm.General_AdminOnly.sendMessage(player);
+                            player.closeInventory();
+                            return;
+                        }
+                        cleanup.handleKeep(plugin, player, entry.getResName(), kept ? "off" : "on");
+                        reopenManage.run();
+                    }
+                });
+            }
+
             // Slot 25: Delete Residence (with Confirmation GUI)
             gui.addButton(new CMIGuiButton(25, buildControlItem(
                     CMIMaterial.BARRIER,
@@ -1401,6 +1428,9 @@ public class ResidenceListGui implements Listener {
                 (int) Math.floor(entry.getTpY()),
                 (int) Math.floor(entry.getTpZ())));
         if (localRes != null) {
+            if (com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(localRes)) {
+                lore.add(lm.Gui_Entry_PermanentProtected.getMessage());
+            }
             lore.add(lm.Gui_Manage_InfoAreas.getMessage(localRes.getAreaMap().size(), localRes.getTotalSize()));
             lore.add(lm.Gui_Manage_InfoSubzones.getMessage(localRes.getSubzonesAmount(true)));
             int memberCount = 0;
@@ -1563,6 +1593,12 @@ public class ResidenceListGui implements Listener {
             if (seenLine != null) {
                 lore.add(seenLine);
             }
+            if (entry.isLocal()) {
+                ClaimedResidence localCardRes = plugin.getResidenceManager().getByName(entry.getResName());
+                if (com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(localCardRes)) {
+                    lore.add(lm.Gui_Entry_PermanentProtected.getMessage());
+                }
+            }
             if (showCross) {
                 String tag = entry.isLocal() ? lm.Gui_Server_Current.getMessage() : lm.Gui_Server_Remote.getMessage();
                 lore.add(lm.Gui_Entry_Server.getMessage(serverLabel, tag));
@@ -1646,6 +1682,9 @@ public class ResidenceListGui implements Listener {
             ClaimedResidence localRes = entry.isLocal() ? plugin.getResidenceManager().getByName(entry.getResName()) : null;
             String hiddenVal;
             if (localRes != null) {
+                if (com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(localRes)) {
+                    lore.add(lm.Gui_Entry_PermanentProtected.getMessage());
+                }
                 Boolean rawHidden = localRes.getPermissions().getFlags().get(Flags.hidden.toString());
                 hiddenVal = rawHidden == null ? lm.General_Removed.getMessage()
                         : (rawHidden ? lm.General_True.getMessage() : lm.General_False.getMessage());

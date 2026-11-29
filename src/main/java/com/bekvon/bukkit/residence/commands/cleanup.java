@@ -1,7 +1,9 @@
 package com.bekvon.bukkit.residence.commands;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -14,11 +16,14 @@ import org.bukkit.entity.Player;
 import com.bekvon.bukkit.residence.LocaleManager;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.CommandAnnotation;
+import com.bekvon.bukkit.residence.containers.Flags;
 import com.bekvon.bukkit.residence.containers.cmd;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
+import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 import com.bekvon.bukkit.residence.protection.PlayerManager;
 import com.bekvon.bukkit.residence.storage.CleanupReclaimManager;
+import com.bekvon.bukkit.residence.utils.FileCleanUp;
 import com.bekvon.bukkit.residence.utils.PlayerActivityImporter;
 import com.bekvon.bukkit.residence.utils.PlayerActivityImporter.ImportReport;
 import com.bekvon.bukkit.residence.utils.PlayerActivityImporter.ImportedEntry;
@@ -69,9 +74,108 @@ public class cleanup implements cmd {
                 return false;
             }
             return handleSetOriginalOwner(plugin, sender, args[1], "clear", null, false);
+        case "keep":
+        case "protect":
+        case "permanent":
+            if (args.length < 2) {
+                return false;
+            }
+            return handleKeep(plugin, sender, args[1], args.length >= 3 ? args[2] : null);
+        case "unkeep":
+        case "unprotect":
+            if (args.length < 2) {
+                return false;
+            }
+            return handleKeep(plugin, sender, args[1], "off");
+        case "keeplist":
+        case "protected":
+            return handleKeepList(plugin, sender);
         default:
             return false;
         }
+    }
+
+    public static Boolean handleKeep(Residence plugin, CommandSender sender, String resName, String stateArg) {
+        if (!Flags.nocleanup.isGlobalyEnabled()) {
+            lm.Cleanup_Keep_DisabledGlobally.sendMessage(sender);
+            return true;
+        }
+        ClaimedResidence res = plugin.getResidenceManager().getByName(resName);
+        if (res == null) {
+            lm.Invalid_Residence.sendMessage(sender);
+            return true;
+        }
+        if (!res.isTopArea()) {
+            lm.Cleanup_TopLevelOnly.sendMessage(sender);
+            return true;
+        }
+
+        boolean currentlyProtected = FileCleanUp.isPermanentlyProtected(res);
+        boolean enable;
+        if (stateArg == null || stateArg.trim().isEmpty()) {
+            enable = !currentlyProtected;
+        } else {
+            String normalized = stateArg.trim().toLowerCase(Locale.ROOT);
+            if (normalized.equals("on") || normalized.equals("true") || normalized.equals("enable") || normalized.equals("1")) {
+                enable = true;
+            } else if (normalized.equals("off") || normalized.equals("false") || normalized.equals("disable")
+                    || normalized.equals("remove") || normalized.equals("clear") || normalized.equals("0")) {
+                enable = false;
+            } else {
+                return false;
+            }
+        }
+
+        FlagState targetState = enable ? FlagState.TRUE : FlagState.NEITHER;
+        boolean changed = res.getPermissions().setFlag(sender, Flags.nocleanup.toString(), targetState, true);
+        if (!changed) {
+            return true;
+        }
+
+        // 在主執行緒先序列化為不可變字串快照並確認目標世界已納入，再交由非同步排程落盤
+        final String targetResName = res.getName();
+        final String targetWorld = res.getWorldName();
+        final boolean finalEnable = enable;
+        final Residence.SaveSnapshot snapshot = plugin.captureSaveSnapshot();
+        if (snapshot == null || !snapshot.containsWorld(targetWorld)) {
+            lm.Cleanup_Keep_SaveFailed.sendMessage(sender, targetResName);
+            return true;
+        }
+
+        Bukkit.getAsyncScheduler().runNow(plugin, task -> {
+            boolean saved = plugin.persistSaveSnapshot(snapshot, false);
+            if (!saved) {
+                sendSync(plugin, sender, lm.Cleanup_Keep_SaveFailed.getMessage(targetResName));
+                return;
+            }
+            sendSync(plugin, sender, finalEnable
+                    ? lm.Cleanup_Keep_Enabled.getMessage(targetResName)
+                    : lm.Cleanup_Keep_Disabled.getMessage(targetResName));
+        });
+        return true;
+    }
+
+    private Boolean handleKeepList(Residence plugin, CommandSender sender) {
+        if (!Flags.nocleanup.isGlobalyEnabled()) {
+            lm.Cleanup_Keep_DisabledGlobally.sendMessage(sender);
+            return true;
+        }
+        List<String> protectedNames = new ArrayList<>();
+        for (ClaimedResidence res : plugin.getResidenceManager().getResidences().values()) {
+            if (res != null && res.isTopArea() && FileCleanUp.isPermanentlyProtected(res)) {
+                protectedNames.add(res.getName() + " &8(" + res.getOwner() + ")");
+            }
+        }
+        Collections.sort(protectedNames, String.CASE_INSENSITIVE_ORDER);
+        if (protectedNames.isEmpty()) {
+            lm.Cleanup_Keep_ListEmpty.sendMessage(sender);
+            return true;
+        }
+        lm.Cleanup_Keep_ListHeader.sendMessage(sender, protectedNames.size());
+        for (String line : protectedNames) {
+            lm.showMessage(sender, "&b★ &e" + line);
+        }
+        return true;
     }
 
     private Boolean handleImport(Residence plugin, CommandSender sender, String[] args) {
@@ -358,12 +462,14 @@ public class cleanup implements cmd {
     @Override
     public void getLocale() {
         ConfigReader c = Residence.getInstance().getLocaleManager().getLocaleConfig();
-        c.get("Description", "Manage archived residences and import missing owner last-seen timestamps.");
+        c.get("Description", "Manage archived residences, permanent preservation, and missing owner last-seen import.");
         c.get("Info", Arrays.asList(
                 "&eUsage: &6/res cleanup import [all|plan|husksync] [dryrun]",
                 "&eUsage: &6/res cleanup setowner <residence> <player|uuid|clear> [displayName]",
                 "&eUsage: &6/res cleanup archive <residence> [player|uuid] [displayName]",
-                "&7Manage Server_Unclaimed original owners and import last-seen timestamps from Plan / HuskSync."));
-        LocaleManager.addTabCompleteMain(this, "import%%setowner%%archive%%clearowner", "[cresidence]%%all%%plan%%husksync", "[playername]%%dryrun");
+                "&eUsage: &6/res cleanup keep <residence> [on|off] &7- Mark a residence as permanently preserved (never auto-cleaned/archived)",
+                "&eUsage: &6/res cleanup keeplist &7- List all permanently preserved residences",
+                "&7Manage Server_Unclaimed original owners, permanent protection, and import last-seen timestamps from Plan / HuskSync."));
+        LocaleManager.addTabCompleteMain(this, "import%%setowner%%archive%%clearowner%%keep%%unkeep%%keeplist", "[cresidence]%%all%%plan%%husksync", "[playername]%%on%%off%%dryrun");
     }
 }

@@ -594,6 +594,19 @@ public class ResidencePermissions extends FlagPermissions {
         if (f != null)
             flag = f.toString();
 
+        if (Flags.nocleanup.toString().equalsIgnoreCase(flag)) {
+            if (!Flags.nocleanup.isGlobalyEnabled()) {
+                if (inform)
+                    lm.Cleanup_Keep_DisabledGlobally.sendMessage(sender);
+                return false;
+            }
+            if (this.residence != null && this.residence.isSubzone()) {
+                if (inform)
+                    lm.Cleanup_TopLevelOnly.sendMessage(sender);
+                return false;
+            }
+        }
+
         if (this.residence.getRaid().isRaidInitialized() && !resadmin) {
             lm.Raid_noFlagChange.sendMessage(sender);
             return false;
@@ -705,6 +718,14 @@ public class ResidencePermissions extends FlagPermissions {
         return false;
     }
 
+    public void clearFlagsPreservingPermanent() {
+        Boolean preservedNoCleanup = this.getFlags().get(Flags.nocleanup.toString());
+        this.clearFlags();
+        if (Boolean.TRUE.equals(preservedNoCleanup)) {
+            super.setFlag(Flags.nocleanup.toString(), FlagState.TRUE);
+        }
+    }
+
     @Override
     public boolean setFlag(String flag, FlagState state) {
         if (!isEventCallsSuspended()) {
@@ -772,12 +793,16 @@ public class ResidencePermissions extends FlagPermissions {
             }
         }
 
+        Boolean preservedNoCleanup = this.getFlags().get(Flags.nocleanup.toString());
         this.applyGlobalDefaults();
 
         for (Entry<String, Boolean> next : dflags) {
             if (this.checkValidFlag(next.getKey(), true)) {
                 this.setFlag(next.getKey(), next.getValue() ? FlagState.TRUE : FlagState.FALSE);
             }
+        }
+        if (Boolean.TRUE.equals(preservedNoCleanup)) {
+            super.setFlag(Flags.nocleanup.toString(), FlagState.TRUE);
         }
 
 //	for (Entry<String, Boolean> next : dcflags) {

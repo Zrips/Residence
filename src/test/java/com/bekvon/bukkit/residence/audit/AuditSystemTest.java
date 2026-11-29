@@ -192,6 +192,15 @@ class AuditSystemTest {
                 lm.Gui_Batch_Msg_Applied,
                 lm.Cleanup_SetOwner_Success,
                 lm.Cleanup_Archive_Success,
+                lm.Cleanup_Keep_Enabled,
+                lm.Cleanup_Keep_Disabled,
+                lm.Cleanup_Keep_SaveFailed,
+                lm.Cleanup_Keep_DisabledGlobally,
+                lm.Cleanup_Keep_ListHeader,
+                lm.Cleanup_Keep_ListEmpty,
+                lm.Residence_PermanentProtected,
+                lm.Gui_Entry_PermanentProtected,
+                lm.Gui_Manage_KeepName,
                 lm.Audit_Header_Lookup,
                 lm.Audit_Exec_Summary,
                 lm.Audit_Inspect_Enabled
@@ -202,7 +211,19 @@ class AuditSystemTest {
             assertTrue(yml.contains(path), "Missing ChineseTW translation for " + path);
         }
         assertTrue(yml.contains("CommandHelp.SubCommands.res.SubCommands.flags.SubCommands.neighbor.Translated"));
+        assertTrue(yml.contains("CommandHelp.SubCommands.res.SubCommands.flags.SubCommands.nocleanup.Translated"));
         assertTrue(yml.contains("CommandHelp.SubCommands.res.SubCommands.neighbor.Description"));
         assertTrue(yml.contains("CommandHelp.SubCommands.res.SubCommands.co.Description"));
+    }
+
+    @Test
+    void verifiesNoCleanupFlagMetadata() {
+        assertEquals(com.bekvon.bukkit.residence.containers.Flags.FlagMode.Residence,
+                com.bekvon.bukkit.residence.containers.Flags.nocleanup.getFlagMode());
+        assertFalse(com.bekvon.bukkit.residence.containers.Flags.nocleanup.isEnabled(),
+                "nocleanup flag should be admin-only (disabled for normal players) by default");
+        assertEquals(net.Zrips.CMILib.Items.CMIMaterial.TOTEM_OF_UNDYING,
+                com.bekvon.bukkit.residence.containers.Flags.nocleanup.getIcon());
+        assertFalse(com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(null));
     }
 }

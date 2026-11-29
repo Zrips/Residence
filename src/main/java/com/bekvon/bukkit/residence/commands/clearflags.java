@@ -37,7 +37,7 @@ public class clearflags implements cmd {
         if (plugin.getAuditManager() != null) {
             plugin.getAuditManager().captureBeforeMutation(sender, area, com.bekvon.bukkit.residence.audit.AuditAction.FLAG);
         }
-        area.getPermissions().clearFlags();
+        area.getPermissions().clearFlagsPreservingPermanent();
         lm.Flag_Cleared.sendMessage(sender);
 
         return true;
