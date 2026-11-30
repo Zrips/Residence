@@ -213,10 +213,6 @@ public class ResidenceListener1_21 implements Listener {
         if (CMIMaterial.get(held) == CMIMaterial.GOLDEN_DANDELION) {
             return entity instanceof Ageable && !((Ageable)entity).isAdult();
         }
-        // Temporary code, replace with enum after CMILib new GitHub Releases release
-        if (Version.isCurrentEqualOrHigher(Version.v26_2_0) && entity instanceof org.bukkit.entity.SulfurCube) {
-            return isItemTag(held, "sulfur_cube_food") || isItemTag(held, "sulfur_cube_swallowable");
-        }
         CMIEntityType type = CMIEntityType.get(entity);
         if (type == null) {
             return false;
@@ -275,6 +271,8 @@ public class ResidenceListener1_21 implements Listener {
             return isItemTag(held, "sniffer_food");
         case STRIDER:
             return isItemTag(held, "strider_food");
+        case SULFUR_CUBE:
+            return isItemTag(held, "sulfur_cube_food") || isItemTag(held, "sulfur_cube_swallowable");
         case TURTLE:
             return isItemTag(held, "turtle_food");
         case WOLF:

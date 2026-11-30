@@ -22,7 +22,7 @@
         <dependency>
 			<groupId>io.papermc.paper</groupId>
 			<artifactId>paper-api</artifactId>
-			<version>26.3.build.262-stable</version>
+			<version>26.3.build.277-stable</version>
 			<scope>provided</scope>
 		</dependency>
         <dependency>
@@ -72,7 +72,7 @@
 		<dependency>
 			<groupId>com.github.Zrips</groupId>
 			<artifactId>CMILib</artifactId>
-			<version>1.5.9.6</version>
+			<version>1.6.0.4</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- CMI -->

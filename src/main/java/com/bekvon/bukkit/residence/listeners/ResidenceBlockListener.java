@@ -1043,8 +1043,9 @@ public class ResidenceBlockListener implements Listener {
         }
         Flags flag = null;
         Player player = null;
+        IgniteCause cause = event.getCause();
 
-        if (Flags.firespread.isGlobalyEnabled() && event.getCause() == IgniteCause.SPREAD) {
+        if (Flags.firespread.isGlobalyEnabled() && (cause == IgniteCause.LAVA || cause == IgniteCause.SPREAD)) {
             flag = Flags.firespread;
 
         } else if (Flags.ignite.isGlobalyEnabled()) {

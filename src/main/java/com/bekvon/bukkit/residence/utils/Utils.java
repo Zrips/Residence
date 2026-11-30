@@ -290,9 +290,7 @@ public class Utils {
                 || entity instanceof NPC
                 || entity instanceof Bat
                 || entity instanceof Snowman
-                || entity instanceof IronGolem
-                // Temporary code, replace with enum after CMILib new GitHub Releases release
-                || (Version.isCurrentEqualOrHigher(Version.v26_2_0) && entity instanceof org.bukkit.entity.SulfurCube)) {
+                || entity instanceof IronGolem) {
             return true;
         }
         CMIEntityType type = CMIEntityType.get(entity);
@@ -302,6 +300,7 @@ public class Utils {
         switch (type) {
         case ALLAY:
         case COPPER_GOLEM:
+        case SULFUR_CUBE:
             return true;
         default:
             return false;
