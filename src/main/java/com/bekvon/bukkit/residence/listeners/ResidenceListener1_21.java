@@ -4,7 +4,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractHorse;
-import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.Boat;
@@ -14,7 +13,6 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Pig;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Strider;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -129,56 +127,39 @@ public class ResidenceListener1_21 implements Listener {
         if (!ent.hasPotionEffect(PotionEffectType.WEAVING))
             return;
 
+        Player player = null;
+        Flags mainFlag = null;
+
         if (Flags.animalgriefing.isGlobalyEnabled() && Utils.isAnimal(ent)) {
-            FlagPermissions perms = FlagPermissions.getPerms(ent.getLocation());
-            if (perms.has(Flags.animalgriefing, perms.has(Flags.build, true))) {
-                return;
-            }
+            mainFlag = Flags.animalgriefing;
 
         } else if (Flags.mobgriefing.isGlobalyEnabled() && Utils.isMonster(ent)) {
-            FlagPermissions perms = FlagPermissions.getPerms(ent.getLocation());
-            if (perms.has(Flags.mobgriefing, perms.has(Flags.build, true))) {
+            mainFlag = Flags.mobgriefing;
+
+        } else if (Flags.place.isGlobalyEnabled()) {
+            if (ent instanceof Player) {
+                player = (Player) ent;
+            }
+            mainFlag = Flags.place;
+
+        }
+
+        if (mainFlag == null) {
+            return;
+        }
+        if (player != null) {
+            if (!FlagPermissions.shouldDenyAndNotify(player, player, mainFlag, Flags.build)) {
                 return;
             }
-
-        } else if (Flags.build.isGlobalyEnabled()) {
-            if (ent instanceof Player) {
-                Player player = (Player) ent;
-                if (!FlagPermissions.shouldDenyAndNotify(player, player, Flags.build, null)) {
-                    return;
-                }
-            } else {
-                if (FlagPermissions.has(ent.getLocation(), Flags.build, true)) {
-                    return;
-                }
-            }
         } else {
-            return;
+            FlagPermissions perms = FlagPermissions.getPerms(ent.getLocation());
+            if (perms.has(mainFlag, perms.has(Flags.build, true))) {
+                return;
+            }
         }
         // Removing weaving effect on death as there is no other way to properly handle
         // this effect inside residence
         ent.removePotionEffect(PotionEffectType.WEAVING);
-    }
-
-    public static boolean shouldDenyInteractCopperGolem(Player player, Entity entity, ItemStack itemStack) {
-
-        if (Flags.container.isGlobalyEnabled()) {
-            EntityEquipment golemInv = ((LivingEntity) entity).getEquipment();
-            // Right-click to remove items from holding copper_golem
-            if (golemInv != null && golemInv.getItemInMainHand().getType() != Material.AIR) {
-                return FlagPermissions.shouldDenyAndNotify(player, entity, Flags.container, null);
-            }
-        }
-        // Now Copper_golem has no item in hand
-        if (!Flags.copper.isGlobalyEnabled() || itemStack == null) {
-            return false;
-        }
-        Material held = itemStack.getType();
-        // Honeycomb and Axes can change CopperGolem
-        if (held != Material.HONEYCOMB && !isItemTag(held, "axes")) {
-            return false;
-        }
-        return FlagPermissions.shouldDenyAndNotify(player, entity, Flags.copper, Flags.animalkilling);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -194,14 +175,13 @@ public class ResidenceListener1_21 implements Listener {
         if (event.getEntityType() != EntityType.FISHING_BOBBER) {
             return;
         }
-        Projectile hook = event.getEntity();
-        // have player source
-        if (!(hook.getShooter() instanceof Player)) {
+        ProjectileSource shooter = event.getEntity().getShooter();
+        if (!(shooter instanceof Player)) {
             return;
         }
-        Player player = (Player) hook.getShooter();
+        Player player = (Player) shooter;
 
-        if (FlagPermissions.shouldDenyAndNotify(player, hitEntity, Flags.hook, null)) {
+        if (FlagPermissions.shouldDenyAndNotify(player, hitEntity, Flags.hook)) {
             event.setCancelled(true);
         }
     }
@@ -415,20 +395,13 @@ public class ResidenceListener1_21 implements Listener {
     }
 
     public static void onWindExplode(EntityExplodeEvent event) {
+        // Any entity with Wind-Charged-Effect triggers a Wind-Explode on death
+        Player player = Utils.getPlayerSource(event.getEntity());
 
-        Entity originEntity = event.getEntity();
-        ProjectileSource cause;
-
-        if (originEntity instanceof AbstractWindCharge) {
-            cause = ((AbstractWindCharge) originEntity).getShooter();
-        } else {
-            // Any entity with Wind-Charged-Effect triggers a Wind-Explode on death
-            cause = ((ProjectileSource) originEntity);
-        }
         if (Flags.windexplode.isGlobalyEnabled()) {
             Location originLoc = event.getLocation();
             // Wind-Explode is prohibited at the origin location; cancel the event directly
-            if (shouldDenyWindExplode(originLoc, cause, Flags.windexplode, Flags.explode)) {
+            if (shouldDenyWindExplode(player, originLoc, Flags.windexplode, Flags.explode)) {
                 event.setCancelled(true);
                 return;
             }
@@ -439,13 +412,12 @@ public class ResidenceListener1_21 implements Listener {
             if (flag == null || !flag.isGlobalyEnabled()) {
                 return false;
             }
-            return shouldDenyWindExplode(block.getLocation(), cause, flag, Flags.use);
+            return shouldDenyWindExplode(player, block.getLocation(), flag, Flags.use);
         });
     }
 
-    private static boolean shouldDenyWindExplode(Location triggerLoc, ProjectileSource cause, Flags mainFlag, Flags subFlag) {
-        if (cause instanceof Player) {
-            Player player = (Player) cause;
+    private static boolean shouldDenyWindExplode(Player player, Location triggerLoc, Flags mainFlag, Flags subFlag) {
+        if (player != null) {
             if (player.hasMetadata("NPC") || ResAdmin.isResAdmin(player)) {
                 return false;
             }

@@ -13,6 +13,7 @@ import org.bukkit.entity.Creeper;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Item;
@@ -41,6 +42,7 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
+import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
@@ -72,7 +74,6 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.utils.PotionUtils;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
 import net.Zrips.CMILib.Entities.CMIEntityType;
 import net.Zrips.CMILib.Items.CMIItemStack;
 import net.Zrips.CMILib.Items.CMIMC;
@@ -137,8 +138,18 @@ public class ResidenceEntityListener implements Listener {
             shouldDeny = FlagPermissions.has(block.getLocation(), Flags.animalgriefing, FlagCombo.OnlyFalse);
 
         } else if (Flags.witherdestruction.isGlobalyEnabled() && entity instanceof Wither) {
-            FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
-            shouldDeny = !perms.has(Flags.witherdestruction, perms.has(Flags.destroy, true));
+            ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+            FlagPermissions perms = FlagPermissions.getResOrWorldPerms(targetRes, block);
+
+            if (!perms.has(Flags.witherdestruction, perms.has(Flags.destroy, true))) {
+                shouldDeny = true;
+
+            } else if (shouldCheckOrigin(targetRes, perms)) {
+                Location origin = Utils.getSpawnLocation(entity);
+                boolean hasOrigin = origin != null;
+                ClaimedResidence originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+                shouldDeny = shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
+            }
 
         } else if (Flags.mobgriefing.isGlobalyEnabled() && Utils.isMonster(entity)) {
             FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
@@ -153,6 +164,9 @@ public class ResidenceEntityListener implements Listener {
         } else if (Flags.destroy.isGlobalyEnabled() && entity instanceof Projectile) {
             // Projectile-triggered EntityChangeBlockEvent always breaks blocks
             shouldDeny = shouldDenyEntityHit(entity, block.getLocation(), Flags.destroy, null);
+
+        } else if (Flags.fallinprotection.isGlobalyEnabled() && entity instanceof FallingBlock) {
+            shouldDeny = shouldDenyFallingBlockPlace(block, entity, event.getTo());
 
         }
 
@@ -187,16 +201,86 @@ public class ResidenceEntityListener implements Listener {
             return false;
         }
         List<Entity> passengers = Utils.getPassengers(boat);
-        Entity rider = null;
-        if (!passengers.isEmpty()) {
-            // first passenger
-            rider = passengers.get(0);
-        }
+        // first passenger
+        Entity rider = passengers.isEmpty() ? null : passengers.get(0);
+
         Player player = rider instanceof Player ? (Player) rider : null;
         if (player != null) {
             return FlagPermissions.shouldDenyAndNotify(player, block, Flags.destroy, null, false);
         } else {
             return FlagPermissions.has(block.getLocation(), Flags.destroy, FlagCombo.OnlyFalse);
+        }
+    }
+
+    private static final String SourceResidenceName = "SourceResidenceName";
+
+    private boolean shouldDenyFallingBlockPlace(Block block, Entity entity, Material toType) {
+        Location fallingEntitySpawn = Utils.getSpawnLocation(entity);
+
+        // Normally enters this logic on Paper 1.9.4+
+        if (fallingEntitySpawn != null) {
+            // Exclude events triggered by newly spawned FallingBlockEntity
+            if (toType == Material.AIR) {
+                return false;
+            }
+            // Now handling FallingBlockEntity landing to place block
+            ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+            if (targetRes == null || !targetRes.getPermissions().has(Flags.fallinprotection, true)) {
+                return false;
+            }
+            ClaimedResidence originRes = ClaimedResidence.getByLoc(fallingEntitySpawn);
+            // Origin and target are not in the same Residence and do not have the same Owner
+            return originRes == null || (originRes != targetRes && !originRes.isOwner(targetRes.getOwner()));
+        }
+
+        // Equals to air for naturally spawned falling blocks
+        // not for falling blocks spawned by other means (e.g. spawn eggs)
+        if (toType == Material.AIR && !entity.hasMetadata(SourceResidenceName)) {
+            ClaimedResidence originRes = ClaimedResidence.getByLoc(entity.getLocation());
+            String resName = originRes == null ? "NULL" : originRes.getName();
+            entity.setMetadata(SourceResidenceName, new FixedMetadataValue(plugin, resName));
+            return false;
+        }
+
+        ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+
+        if (targetRes == null || !targetRes.getPermissions().has(Flags.fallinprotection, true)) {
+            return false;
+        }
+        if (!entity.hasMetadata(SourceResidenceName)) {
+            return false;
+        }
+        List<MetadataValue> meta = entity.getMetadata(SourceResidenceName);
+
+        if (meta.isEmpty()) {
+            return false;
+        }
+        // Source and target are not in the same Residence
+        return !meta.get(0).asString().equalsIgnoreCase(targetRes.getName());
+    }
+
+    // fix https://github.com/Zrips/Residence/issues/1496
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onEntityPortal(EntityPortalEvent event) {
+
+        Entity entity = event.getEntity();
+
+        if (plugin.isDisabledWorldListener(entity)) {
+            return;
+        }
+        if (Flags.fallinprotection.isGlobalyEnabled() && entity instanceof FallingBlock) {
+
+            ClaimedResidence toRes = ClaimedResidence.getByLoc(event.getTo());
+            if (toRes != null && toRes.getPermissions().has(Flags.fallinprotection, FlagCombo.TrueOrNone)) {
+                event.setCancelled(true);
+            }
+
+        } else if (Flags.itemdrop.isGlobalyEnabled() && entity instanceof Item) {
+
+            if (FlagPermissions.has(event.getTo(), Flags.itemdrop, FlagCombo.OnlyFalse)) {
+                event.setCancelled(true);
+            }
+
         }
     }
 
@@ -307,9 +391,7 @@ public class ResidenceEntityListener implements Listener {
                 if (entity instanceof Projectile && Utils.isSameResidenceOwner((Projectile) entity, res)) {
                     return;
                 }
-                perms = (res != null)
-                        ? res.getPermissions()
-                        : plugin.getWorldFlags().getPerms(block.getWorld());
+                perms = FlagPermissions.getResOrWorldPerms(res, block);
                 if (perms.has(flag, perms.has(Flags.use, true))) {
                     return;
                 }
@@ -711,7 +793,7 @@ public class ResidenceEntityListener implements Listener {
             return;
 
         FlagPermissions perms = FlagPermissions.getPerms(ent.getLocation());
-        if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
+        if (!perms.has(Flags.explode, true) || !perms.has(Flags.destroy, perms.has(Flags.build, true))) {
             event.setCancelled(true);
         }
     }
@@ -762,9 +844,7 @@ public class ResidenceEntityListener implements Listener {
             if (source instanceof Projectile && Utils.isSameResidenceOwner((Projectile) source, res)) {
                 return false;
             }
-            FlagPermissions perms = (res != null)
-                    ? res.getPermissions()
-                    : Residence.getInstance().getWorldFlags().getPerms(targetLoc.getWorld());
+            FlagPermissions perms = FlagPermissions.getResOrWorldPerms(res, targetLoc);
 
             boolean result = (subFlag == null) || perms.has(subFlag, true);
 
@@ -805,10 +885,14 @@ public class ResidenceEntityListener implements Listener {
                 return;
             }
             perms = FlagPermissions.getPerms(entity.getLocation());
-            if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
-                shouldDeny = true;
-            }
+            shouldDeny = !perms.has(Flags.explode, perms.has(Flags.destroy, true));
+
         } else {
+            ClaimedResidence targetRes;
+            ClaimedResidence originRes;
+            Location entityLoc;
+            boolean hasOrigin;
+
             switch (type) {
             case BREEZE_WIND_CHARGE:
             case WIND_CHARGE:
@@ -818,24 +902,35 @@ public class ResidenceEntityListener implements Listener {
                 if (!Flags.creeper.isGlobalyEnabled()) {
                     return;
                 }
-                perms = FlagPermissions.getPerms(entity.getLocation());
-                if (!perms.has(Flags.creeper, perms.has(Flags.explode, true))) {
-                    shouldDeny = !plugin.getConfigManager().isCreeperExplodeBelow()
-                            || entity.getLocation().getBlockY() >= plugin.getConfigManager().getCreeperExplodeBelowLevel()
-                            || ClaimedResidence.getByLoc(entity.getLocation()) != null;
-                    shouldRemove = shouldDeny;
-                }
+                entityLoc = entity.getLocation();
+                targetRes = ClaimedResidence.getByLoc(entityLoc);
+                perms = FlagPermissions.getResOrWorldPerms(targetRes, entity);
+
+                shouldDeny = !perms.has(Flags.creeper, perms.has(Flags.explode, true))
+                        && (targetRes != null || !plugin.getConfigManager().isCreeperExplodeBelow()
+                        || entityLoc.getBlockY() >= plugin.getConfigManager().getCreeperExplodeBelowLevel());
+                shouldRemove = shouldDeny;
                 break;
             case TNT:
             case TNT_MINECART:
                 if (!Flags.tnt.isGlobalyEnabled()) {
                     return;
                 }
-                perms = FlagPermissions.getPerms(entity.getLocation());
+                entityLoc = entity.getLocation();
+                targetRes = ClaimedResidence.getByLoc(entityLoc);
+                perms = FlagPermissions.getResOrWorldPerms(targetRes, entity);
+
                 if (!perms.has(Flags.tnt, perms.has(Flags.explode, true))) {
-                    shouldDeny = !plugin.getConfigManager().isTNTExplodeBelow()
-                            || entity.getLocation().getBlockY() >= plugin.getConfigManager().getTNTExplodeBelowLevel()
-                            || ClaimedResidence.getByLoc(entity.getLocation()) != null;
+                    shouldDeny = targetRes != null || !plugin.getConfigManager().isTNTExplodeBelow()
+                            || entityLoc.getBlockY() >= plugin.getConfigManager().getTNTExplodeBelowLevel();
+                    shouldRemove = shouldDeny;
+
+                } else if (shouldCheckOrigin(targetRes, perms)) {
+                    Location origin = Utils.getSpawnLocation(entity);
+                    hasOrigin = origin != null;
+                    originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+
+                    shouldDeny = shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
                     shouldRemove = shouldDeny;
                 }
                 break;
@@ -845,21 +940,30 @@ public class ResidenceEntityListener implements Listener {
                     return;
                 }
                 perms = FlagPermissions.getPerms(entity.getLocation());
-                if ((Flags.explode.isGlobalyEnabled() && !perms.has(Flags.explode, true))
-                        || (Flags.fireball.isGlobalyEnabled() && !perms.has(Flags.fireball, true))) {
-                    shouldDeny = true;
-                    shouldRemove = true;
-                }
+                shouldDeny = (Flags.explode.isGlobalyEnabled() && !perms.has(Flags.explode, true))
+                        || (Flags.fireball.isGlobalyEnabled() && !perms.has(Flags.fireball, true));
+                shouldRemove = shouldDeny;
                 break;
             case WITHER:
             case WITHER_SKULL:
                 if (!Flags.explode.isGlobalyEnabled()) {
                     return;
                 }
-                perms = FlagPermissions.getPerms(entity.getLocation());
+                entityLoc = entity.getLocation();
+                targetRes = ClaimedResidence.getByLoc(entityLoc);
+                perms = FlagPermissions.getResOrWorldPerms(targetRes, entity);
+
                 if (!perms.has(Flags.explode, perms.has(Flags.witherdestruction, true))) {
                     shouldDeny = true;
                     shouldRemove = entity instanceof WitherSkull;
+
+                } else if (shouldCheckOrigin(targetRes, perms)) {
+                    Location origin = Utils.getSpawnLocation(entity);
+                    hasOrigin = origin != null;
+                    originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+
+                    shouldDeny = shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
+                    shouldRemove = shouldDeny && entity instanceof WitherSkull;
                 }
                 break;
             case ENDER_CRYSTAL:
@@ -867,10 +971,8 @@ public class ResidenceEntityListener implements Listener {
                     return;
                 }
                 perms = FlagPermissions.getPerms(entity.getLocation());
-                if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
-                    shouldDeny = true;
-                    shouldRemove = true;
-                }
+                shouldDeny = !perms.has(Flags.explode, perms.has(Flags.destroy, true));
+                shouldRemove = shouldDeny;
                 break;
             default:
                 // Other entity types
@@ -878,9 +980,7 @@ public class ResidenceEntityListener implements Listener {
                     return;
                 }
                 perms = FlagPermissions.getPerms(entity.getLocation());
-                if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
-                    shouldDeny = true;
-                }
+                shouldDeny = !perms.has(Flags.explode, perms.has(Flags.destroy, true));
                 break;
             }
         }
@@ -896,8 +996,9 @@ public class ResidenceEntityListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
+        Entity entity = event.getEntity();
         // disabling event on world
-        if (plugin.isDisabledWorldListener(event.getEntity())) {
+        if (plugin.isDisabledWorldListener(entity)) {
             return;
         }
         // ExplosionResult.TRIGGER_BLOCK does not destroy blocks
@@ -907,19 +1008,22 @@ public class ResidenceEntityListener implements Listener {
             ResidenceListener1_21.onWindExplode(event);
             return;
         }
-        FlagPermissions perms;
+        ClaimedResidence targetRes = null;
+        ClaimedResidence originRes = null;
+        boolean hasOrigin = false;
+        boolean originChecked = false;
+
+        FlagPermissions perms = null;
         Location loc = event.getLocation();
         boolean shouldDeny = false;
 
-        CMIEntityType type = CMIEntityType.get(event.getEntityType());
+        CMIEntityType type = CMIEntityType.get(entity.getType());
         // Explosion is prohibited at the source location; cancel the event directly
         if (type == null) {
             // Unknown entity type fallback
             if (Flags.explode.isGlobalyEnabled()) {
                 perms = FlagPermissions.getPerms(loc);
-                if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
-                    shouldDeny = true;
-                }
+                shouldDeny = !perms.has(Flags.explode, perms.has(Flags.destroy, true));
             }
         } else {
             switch (type) {
@@ -927,23 +1031,30 @@ public class ResidenceEntityListener implements Listener {
                 if (!Flags.creeper.isGlobalyEnabled()) {
                     break;
                 }
-                perms = FlagPermissions.getPerms(loc);
-                if (!perms.has(Flags.creeper, perms.has(Flags.explode, true))) {
-                    shouldDeny = !plugin.getConfigManager().isCreeperExplodeBelow()
-                            || loc.getBlockY() >= plugin.getConfigManager().getCreeperExplodeBelowLevel()
-                            || ClaimedResidence.getByLoc(loc) != null;
-                }
+                targetRes = ClaimedResidence.getByLoc(loc);
+                perms = FlagPermissions.getResOrWorldPerms(targetRes, loc);
+                shouldDeny = !perms.has(Flags.creeper, perms.has(Flags.explode, true))
+                        && (targetRes != null || !plugin.getConfigManager().isCreeperExplodeBelow()
+                        || loc.getBlockY() >= plugin.getConfigManager().getCreeperExplodeBelowLevel());
                 break;
             case TNT:
             case TNT_MINECART:
                 if (!Flags.tnt.isGlobalyEnabled()) {
                     break;
                 }
-                perms = FlagPermissions.getPerms(loc);
+                targetRes = ClaimedResidence.getByLoc(loc);
+                perms = FlagPermissions.getResOrWorldPerms(targetRes, loc);
+
                 if (!perms.has(Flags.tnt, perms.has(Flags.explode, true))) {
-                    shouldDeny = !plugin.getConfigManager().isTNTExplodeBelow()
-                            || loc.getBlockY() >= plugin.getConfigManager().getTNTExplodeBelowLevel()
-                            || ClaimedResidence.getByLoc(loc) != null;
+                    shouldDeny = targetRes != null || !plugin.getConfigManager().isTNTExplodeBelow()
+                            || loc.getBlockY() >= plugin.getConfigManager().getTNTExplodeBelowLevel();
+
+                } else if (shouldCheckOrigin(targetRes, perms)) {
+                    Location origin = Utils.getSpawnLocation(entity);
+                    originChecked = true;
+                    hasOrigin = origin != null;
+                    originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+                    shouldDeny = shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
                 }
                 break;
             case FIREBALL:
@@ -952,19 +1063,26 @@ public class ResidenceEntityListener implements Listener {
                     break;
                 }
                 perms = FlagPermissions.getPerms(loc);
-                if ((Flags.explode.isGlobalyEnabled() && !perms.has(Flags.explode, true))
-                        || (Flags.fireball.isGlobalyEnabled() && !perms.has(Flags.fireball, true))) {
-                    shouldDeny = true;
-                }
+                shouldDeny = (Flags.explode.isGlobalyEnabled() && !perms.has(Flags.explode, true))
+                        || (Flags.fireball.isGlobalyEnabled() && !perms.has(Flags.fireball, true));
                 break;
             case WITHER:
             case WITHER_SKULL:
                 if (!Flags.explode.isGlobalyEnabled()) {
                     break;
                 }
-                perms = FlagPermissions.getPerms(loc);
+                targetRes = ClaimedResidence.getByLoc(loc);
+                perms = FlagPermissions.getResOrWorldPerms(targetRes, loc);
+
                 if (!perms.has(Flags.explode, perms.has(Flags.witherdestruction, true))) {
                     shouldDeny = true;
+
+                } else if (shouldCheckOrigin(targetRes, perms)) {
+                    Location origin = Utils.getSpawnLocation(entity);
+                    originChecked = true;
+                    hasOrigin = origin != null;
+                    originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+                    shouldDeny = shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
                 }
                 break;
             case ENDER_DRAGON:
@@ -972,9 +1090,7 @@ public class ResidenceEntityListener implements Listener {
                     break;
                 }
                 perms = FlagPermissions.getPerms(loc);
-                if (!perms.has(Flags.dragongrief, true)) {
-                    shouldDeny = true;
-                }
+                shouldDeny = !perms.has(Flags.dragongrief, true);
                 break;
             default:
                 // Other entity types
@@ -982,9 +1098,7 @@ public class ResidenceEntityListener implements Listener {
                     break;
                 }
                 perms = FlagPermissions.getPerms(loc);
-                if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
-                    shouldDeny = true;
-                }
+                shouldDeny = !perms.has(Flags.explode, perms.has(Flags.destroy, true));
                 break;
             }
         }
@@ -993,10 +1107,27 @@ public class ResidenceEntityListener implements Listener {
             return;
         }
         // Source allows explosion, so check each affected block for destruction
-        handleEntityExplodeBreakBlock(event.blockList(), type);
+        if (type != null && !originChecked && enabledCheckOrigin()) {
+            switch (type) {
+            case TNT:
+            case TNT_MINECART:
+            case WITHER:
+            case WITHER_SKULL:
+                if (targetRes == null) {
+                    targetRes = ClaimedResidence.getByLoc(loc);
+                }
+                if (shouldCheckOrigin(targetRes, perms)) {
+                    Location origin = Utils.getSpawnLocation(entity);
+                    hasOrigin = origin != null;
+                    originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+                }
+                break;
+            }
+        }
+        handleEntityExplodeBreakBlock(event.blockList(), type, originRes, hasOrigin);
     }
 
-    private void handleEntityExplodeBreakBlock(List<Block> blocks, CMIEntityType type) {
+    private void handleEntityExplodeBreakBlock(List<Block> blocks, CMIEntityType type, ClaimedResidence originRes, boolean hasOrigin) {
         // Unknown entity type fallback
         if (type == null) {
             if (!Flags.destroy.isGlobalyEnabled() && !Flags.explode.isGlobalyEnabled()) {
@@ -1015,12 +1146,12 @@ public class ResidenceEntityListener implements Listener {
                 return;
             }
             blocks.removeIf(block -> {
-                Location blockLoc = block.getLocation();
-                FlagPermissions perms = FlagPermissions.getPerms(blockLoc);
+                ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+                FlagPermissions perms = FlagPermissions.getResOrWorldPerms(targetRes, block);
+
                 return !perms.has(Flags.creeper, perms.has(Flags.explode, true))
-                        && (!plugin.getConfigManager().isCreeperExplodeBelow()
-                        || block.getY() >= plugin.getConfigManager().getCreeperExplodeBelowLevel()
-                        || ClaimedResidence.getByLoc(blockLoc) != null);
+                        && (targetRes != null || !plugin.getConfigManager().isCreeperExplodeBelow()
+                        || block.getY() >= plugin.getConfigManager().getCreeperExplodeBelowLevel());
             });
             return;
         case TNT:
@@ -1029,12 +1160,14 @@ public class ResidenceEntityListener implements Listener {
                 return;
             }
             blocks.removeIf(block -> {
-                Location blockLoc = block.getLocation();
-                FlagPermissions perms = FlagPermissions.getPerms(blockLoc);
-                return !perms.has(Flags.tnt, perms.has(Flags.explode, true))
-                        && (!plugin.getConfigManager().isTNTExplodeBelow()
-                        || block.getY() >= plugin.getConfigManager().getTNTExplodeBelowLevel()
-                        || ClaimedResidence.getByLoc(blockLoc) != null);
+                ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+                FlagPermissions perms = FlagPermissions.getResOrWorldPerms(targetRes, block);
+
+                if (!perms.has(Flags.tnt, perms.has(Flags.explode, true))) {
+                    return targetRes != null || !plugin.getConfigManager().isTNTExplodeBelow()
+                            || block.getY() >= plugin.getConfigManager().getTNTExplodeBelowLevel();
+                }
+                return targetRes != null && shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
             });
             return;
         case FIREBALL:
@@ -1054,9 +1187,14 @@ public class ResidenceEntityListener implements Listener {
                 return;
             }
             blocks.removeIf(block -> {
-                FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
-                return (Flags.witherdestruction.isGlobalyEnabled() && !perms.has(Flags.witherdestruction, perms.has(Flags.destroy, true)))
-                        || (Flags.explode.isGlobalyEnabled() && !perms.has(Flags.explode, true));
+                ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+                FlagPermissions perms = FlagPermissions.getResOrWorldPerms(targetRes, block);
+
+                if ((Flags.witherdestruction.isGlobalyEnabled() && !perms.has(Flags.witherdestruction, perms.has(Flags.destroy, true)))
+                        || (Flags.explode.isGlobalyEnabled() && !perms.has(Flags.explode, true))) {
+                    return true;
+                }
+                return targetRes != null && shouldDenyExternalOriginBreak(targetRes, perms, originRes, hasOrigin);
             });
             return;
         case ENDER_DRAGON:
@@ -1080,6 +1218,45 @@ public class ResidenceEntityListener implements Listener {
             });
             return;
         }
+    }
+
+    private static final boolean isPaperAtLeast1_9_4 = Version.isPaperBranch() && Version.isCurrentEqualOrHigher(Version.v1_9_4);
+
+    private static boolean enabledCheckOrigin() {
+        return isPaperAtLeast1_9_4 && Flags.entityorigin.isGlobalyEnabled();
+    }
+
+    public static boolean shouldCheckOrigin(@Nullable ClaimedResidence targetRes, @Nullable FlagPermissions targetPerms) {
+        if (targetRes == null || !enabledCheckOrigin()) {
+            return false;
+        }
+        if (targetPerms == null) {
+            targetPerms = targetRes.getPermissions();
+        }
+        return targetPerms.has(Flags.entityorigin, true);
+    }
+
+    public static boolean shouldDenyExternalOrigin(@NotNull ClaimedResidence targetRes, @Nullable FlagPermissions targetPerms,
+                                                   @Nullable ClaimedResidence originRes, boolean hasOrigin,
+                                                   @NotNull Flags mainFlag, @Nullable Flags subFlags) {
+        // Skip check if entity has no origin
+        if (!hasOrigin) {
+            return false;
+        }
+        // Skip check if entity origin and target Residence share the same owner
+        if (originRes != null && (originRes == targetRes || originRes.isOwner(targetRes.getOwner()))) {
+            return false;
+        }
+        if (targetPerms == null) {
+            targetPerms = targetRes.getPermissions();
+        }
+        boolean result = (subFlags == null || targetPerms.has(subFlags, true));
+        return !targetPerms.has(mainFlag, result);
+    }
+
+    private static boolean shouldDenyExternalOriginBreak(@NotNull ClaimedResidence targetRes, @Nullable FlagPermissions targetPerms,
+                                                         @Nullable ClaimedResidence originRes, boolean hasOrigin) {
+        return shouldDenyExternalOrigin(targetRes, targetPerms, originRes, hasOrigin, Flags.destroy, Flags.build);
     }
 
     // Various zombies break the door
@@ -1129,8 +1306,9 @@ public class ResidenceEntityListener implements Listener {
             if (dispenserRes != null && (dispenserRes == potionHitRes || dispenserRes.isOwner(potionHitRes.getOwner()))) {
                 return;
             }
+            FlagPermissions perms = potionHitRes.getPermissions();
             // Prevent Potion from being spawned into a Residence from outside
-            if (potionHitRes.getPermissions().has(Flags.build, FlagCombo.OnlyFalse)) {
+            if (!perms.has(Flags.place, perms.has(Flags.build, true))) {
                 event.setCancelled(true);
             }
             return;
@@ -1161,27 +1339,21 @@ public class ResidenceEntityListener implements Listener {
                 return;
             }
             for (LivingEntity victim : event.getAffectedEntities()) {
-                if (PotionUtils.shouldDenyHealingEffect(victim, attackerPlayer)) {
+                if (PotionUtils.shouldDenyHealingEffect(attackerPlayer, victim)) {
                     event.setIntensity(victim, 0);
                 }
             }
 
         } else if (isDamageEffect) {
-            ClaimedResidence attackerRes = (attackerPlayer != null)
-                    ? ClaimedResidence.getByLoc(attackerPlayer.getLocation())
-                    : null;
             for (LivingEntity victim : event.getAffectedEntities()) {
-                if (PotionUtils.shouldDenyDamageEffect(victim, attackerPlayer, attackerRes)) {
+                if (PotionUtils.shouldDenyDamageEffect(attackerPlayer, victim)) {
                     event.setIntensity(victim, 0);
                 }
             }
 
         } else if (isHarmfulEffect) {
-            ClaimedResidence attackerRes = (attackerPlayer != null)
-                    ? ClaimedResidence.getByLoc(attackerPlayer.getLocation())
-                    : null;
             for (LivingEntity victim : event.getAffectedEntities()) {
-                if (PotionUtils.shouldDenyHarmfulEffect(victim, attackerPlayer, attackerRes)) {
+                if (PotionUtils.shouldDenyHarmfulEffect(attackerPlayer, victim)) {
                     event.setIntensity(victim, 0);
                 }
             }
@@ -1202,11 +1374,10 @@ public class ResidenceEntityListener implements Listener {
         }
         Player attackerPlayer = Utils.getPlayerSource(event.getCombuster());
 
-        if (attackerPlayer == null || attackerPlayer == victim) {
+        if (attackerPlayer == null) {
             return;
         }
-        if (FlagPermissions.has(attackerPlayer.getLocation(), Flags.pvp, FlagCombo.OnlyFalse)
-                || FlagPermissions.has(victim.getLocation(), Flags.pvp, FlagCombo.OnlyFalse)) {
+        if (shouldDenyPlayerDamagePlayer(attackerPlayer, (Player) victim)) {
             event.setCancelled(true);
         }
     }
@@ -1236,27 +1407,20 @@ public class ResidenceEntityListener implements Listener {
         }
     }
 
-    private static void process(lm lm, Player attacker, boolean isOnFire, Entity victim, EntityDamageEvent event) {
-        if (attacker != null)
-            lm.sendMessage(attacker);
-        if (isOnFire)
-            victim.setFireTicks(0);
-        event.setCancelled(true);
-    }
-
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerDamageByPlayer(EntityDamageByEntityEvent event) {
+
         Entity victim = event.getEntity();
-        // disabling event on world
-        if (plugin.isDisabledWorldListener(victim)) {
+
+        if (FlagPermissions.shouldIgnoreCheck(Flags.pvp, victim)) {
             return;
         }
-        if (!(victim instanceof Player) || victim.hasMetadata("NPC")) {
+        if (!(victim instanceof Player)) {
             return;
         }
         Entity attacker = event.getDamager();
         Player attackerPlayer = null;
-        boolean isOnFire = false;
+        boolean shouldClearFire = false;
 
         if (attacker instanceof Player) {
             attackerPlayer = (Player) attacker;
@@ -1276,76 +1440,81 @@ public class ResidenceEntityListener implements Listener {
             }
 
         } else if (attacker instanceof Projectile) {
-            Projectile project = (Projectile) attacker;
-            ProjectileSource shooter = project.getShooter();
-            if (!(shooter instanceof Player)) {
-                return;
-            }
-            attackerPlayer = (Player) shooter;
-            if (project.getFireTicks() > 0) {
-                isOnFire = true;
+            Projectile projectile = (Projectile) attacker;
+            ProjectileSource shooter = projectile.getShooter();
+            if (shooter instanceof Player) {
+                attackerPlayer = (Player) shooter;
+                shouldClearFire = projectile.getFireTicks() > 0;
             }
 
         }
-        if (attackerPlayer == null || attackerPlayer.hasMetadata("NPC")) {
+
+        if (attackerPlayer == null) {
             return;
         }
+        if (shouldDenyPlayerDamagePlayer(attackerPlayer, (Player) victim)) {
+            if (shouldClearFire) {
+                victim.setFireTicks(0);
+            }
+            event.setCancelled(true);
+        }
+    }
+
+    public static boolean shouldDenyPlayerDamagePlayer(@NotNull Player attacker, @NotNull Player victim) {
         // Skip the PvP check when players attack themselves
-        // e.g. Players fire an arrow from above and deliberately step into it to hit themselves
-        if (attackerPlayer == victim) {
-            return;
+        // e.g. Wind charge knockback, self-hit arrows, or self-splashed harmful potions
+        if (attacker == victim) {
+            return false;
         }
-        // Now both the attacker and the victim are guaranteed to be players
-        ClaimedResidence attackerRes = ClaimedResidence.getByLoc(attackerPlayer.getLocation());
+        if (attacker.hasMetadata("NPC") || victim.hasMetadata("NPC")) {
+            return false;
+        }
+        ClaimedResidence attackerRes = ClaimedResidence.getByLoc(attacker.getLocation());
         ClaimedResidence victimRes = ClaimedResidence.getByLoc(victim.getLocation());
+
+        boolean shouldDeny = false;
+
         // Attacker and victim are in the same Residence
         if (attackerRes != null && attackerRes == victimRes) {
-
+            // Ignore Flags.pvp setting during residence raids
             if (ConfigManager.RaidEnabled && victimRes.getRaid().isUnderRaid()) {
-                boolean raidSameTeam = victimRes.getRaid().onSameTeam(attackerPlayer, (Player) victim);
-                if (raidSameTeam && !ConfigManager.RaidFriendlyFire) {
-                    event.setCancelled(true);
-                    return;
-                }
-                if (!raidSameTeam) {
-                    return;
-                }
-            }
-            FlagPermissions attackerPerms = attackerRes.getPermissions();
+                // Prevent damage to teammates during raids
+                shouldDeny = !ConfigManager.RaidFriendlyFire && victimRes.getRaid().onSameTeam(attacker, victim);
 
-            if (attackerPerms.has(Flags.pvp, FlagCombo.OnlyFalse)) {
-                process(lm.General_NoPVPZone, attackerPlayer, isOnFire, victim, event);
-                return;
-            }
-            if (attackerPerms.playerHas((Player) victim, Flags.friendlyfire, FlagCombo.OnlyFalse)
-                    && attackerPerms.playerHas(attackerPlayer, Flags.friendlyfire, FlagCombo.OnlyFalse)) {
-                CMIActionBar.send(attackerPlayer, plugin.getLM().getMessage(lm.General_NoFriendlyFire));
-                event.setCancelled(true);
-                if (isOnFire) {
-                    victim.setFireTicks(0);
+            } else {
+                FlagPermissions perms = attackerRes.getPermissions();
+
+                if (perms.has(Flags.pvp, FlagCombo.OnlyFalse)) {
+                    lm.Residence_FlagDeny.sendMessage(attacker, Flags.pvp, attackerRes.getName());
+                    shouldDeny = true;
+
+                } else if (perms.playerHas(attacker, Flags.friendlyfire, FlagCombo.OnlyFalse)
+                        && perms.playerHas(victim, Flags.friendlyfire, FlagCombo.OnlyFalse)) {
+                    lm.Residence_FlagDeny.sendMessage(attacker, Flags.friendlyfire, attackerRes.getName());
+                    shouldDeny = true;
+
                 }
             }
-            // Attacker and victim are not in the same Residence
-        } else {
-            // if PVP disabled at attacker location, cancel event
-            if (attackerRes != null && attackerRes.getPermissions().has(Flags.pvp, FlagCombo.OnlyFalse)) {
-                process(lm.General_NoPVPZone, attackerPlayer, isOnFire, victim, event);
-                return;
-            }
-            // if PVP disabled at victim location, cancel event
-            if (victimRes != null && victimRes.getPermissions().has(Flags.pvp, FlagCombo.OnlyFalse)) {
-                process(lm.General_NoPVPZone, attackerPlayer, isOnFire, victim, event);
-                return;
-            }
-            // Now attacker and victim are not in Residence
-            if (attackerRes == null && victimRes == null) {
-                /* World PvP */
-                if (plugin.getWorldFlags().getPerms(attackerPlayer.getWorld()).has(Flags.pvp, FlagCombo.OnlyFalse)) {
-                    process(lm.General_WorldPVPDisabled, attackerPlayer, isOnFire, victim, event);
-                    return;
-                }
-            }
+
+            // If PvP is disabled at the attacker's residence, prevent damage
+        } else if (attackerRes != null && attackerRes.getPermissions().has(Flags.pvp, FlagCombo.OnlyFalse)) {
+            lm.Residence_FlagDeny.sendMessage(attacker, Flags.pvp, attackerRes.getName());
+            shouldDeny = true;
+
+            // If PvP is disabled at the victim's residence, prevent damage
+        } else if (victimRes != null && victimRes.getPermissions().has(Flags.pvp, FlagCombo.OnlyFalse)) {
+            lm.Residence_FlagDeny.sendMessage(attacker, Flags.pvp, victimRes.getName());
+            shouldDeny = true;
+
+            // If both players are outside residences and world PvP is disabled, prevent damage
+        } else if (attackerRes == null && victimRes == null
+                && Residence.getInstance().getWorldFlags().getPerms(attacker.getWorld()).has(Flags.pvp, FlagCombo.OnlyFalse)) {
+            lm.Flag_Deny.sendMessage(attacker, Flags.pvp);
+            shouldDeny = true;
+
         }
+
+        return shouldDeny;
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -1434,9 +1603,7 @@ public class ResidenceEntityListener implements Listener {
                     return;
                 }
             }
-            FlagPermissions perms = (res != null)
-                    ? res.getPermissions()
-                    : plugin.getWorldFlags().getPerms(victim.getWorld());
+            FlagPermissions perms = FlagPermissions.getResOrWorldPerms(res, victim);
 
             if (!perms.has(Flags.destroy, perms.has(Flags.build, true))) {
                 event.setCancelled(true);
@@ -1453,48 +1620,69 @@ public class ResidenceEntityListener implements Listener {
             return;
         }
         DamageCause cause = event.getCause();
-        if (Flags.damage.isGlobalyEnabled() && cause != DamageCause.VOID
-                && (entity instanceof Player || Utils.isTamed(entity))
-                && FlagPermissions.has(entity.getLocation(), Flags.damage, FlagCombo.OnlyFalse)) {
-            event.setCancelled(true);
-            entity.setFireTicks(0);
+        boolean shouldClearFire = false;
 
-        } else if (Flags.falldamage.isGlobalyEnabled() && cause == DamageCause.FALL && entity instanceof Player) {
-            if (FlagPermissions.has(entity.getLocation(), Flags.falldamage, FlagCombo.OnlyFalse)) {
+        FlagPermissions perms = null;
+        Flags mainFlag = null;
+        Flags subFlag = null;
+
+        if (Flags.damage.isGlobalyEnabled() && cause != DamageCause.VOID && (entity instanceof Player || Utils.isTamed(entity))) {
+            perms = FlagPermissions.getPerms(entity.getLocation());
+            if (perms.has(Flags.damage, FlagCombo.OnlyFalse)) {
                 event.setCancelled(true);
+                entity.setFireTicks(0);
+                return;
             }
+        }
+
+        if (Flags.falldamage.isGlobalyEnabled() && cause == DamageCause.FALL && entity instanceof Player) {
+            mainFlag = Flags.falldamage;
+
         } else if (Flags.pvp.isGlobalyEnabled() && cause == DamageCause.LIGHTNING && entity instanceof Player) {
-            if (FlagPermissions.has(entity.getLocation(), Flags.pvp, FlagCombo.OnlyFalse)) {
-                event.setCancelled(true);
-            }
+            mainFlag = Flags.pvp;
+
         } else if (Flags.destroy.isGlobalyEnabled()
                 && (cause == DamageCause.BLOCK_EXPLOSION || cause == DamageCause.ENTITY_EXPLOSION || cause == DamageCause.FIRE_TICK)
                 && (entity instanceof Arrow || Utils.isArmorStand(entity))) {
-            if (FlagPermissions.has(entity.getLocation(), Flags.destroy, FlagCombo.OnlyFalse)) {
-                event.setCancelled(true);
-                entity.setFireTicks(0);
-            }
+            shouldClearFire = (cause == DamageCause.FIRE_TICK);
+            mainFlag = Flags.destroy;
+            subFlag = Flags.build;
+
             // Even if BlockExplodeEvent is canceled, damage will still be dealt
             // Fix bed and respawn anchor explosions damaging entities
         } else if (cause == DamageCause.BLOCK_EXPLOSION) {
             if (Flags.pvp.isGlobalyEnabled() && entity instanceof Player) {
-                if (FlagPermissions.has(entity.getLocation(), Flags.pvp, FlagCombo.OnlyFalse)) {
-                    event.setCancelled(true);
-                }
+                mainFlag = Flags.pvp;
+                subFlag = Flags.explode;
+
             } else if (Flags.animalkilling.isGlobalyEnabled() && Utils.isAnimal(entity)) {
-                if (FlagPermissions.has(entity.getLocation(), Flags.animalkilling, FlagCombo.OnlyFalse)) {
-                    event.setCancelled(true);
-                }
+                mainFlag = Flags.animalkilling;
+                subFlag = Flags.explode;
+
             } else if (Flags.mobkilling.isGlobalyEnabled() && Utils.isMonster(entity)) {
-                if (FlagPermissions.has(entity.getLocation(), Flags.mobkilling, FlagCombo.OnlyFalse)) {
-                    event.setCancelled(true);
-                }
+                mainFlag = Flags.mobkilling;
+                subFlag = Flags.explode;
+
             } else if (Flags.explode.isGlobalyEnabled()) {
-                FlagPermissions perms = FlagPermissions.getPerms(entity.getLocation());
-                if (!perms.has(Flags.explode, perms.has(Flags.destroy, true))) {
-                    event.setCancelled(true);
-                }
+                mainFlag = Flags.explode;
+                subFlag = Flags.destroy;
+
             }
+        }
+
+        if (mainFlag == null) {
+            return;
+        }
+        if (perms == null) {
+            perms = FlagPermissions.getPerms(entity.getLocation());
+        }
+        boolean result = (subFlag == null) || perms.has(subFlag, true);
+        if (perms.has(mainFlag, result)) {
+            return;
+        }
+        event.setCancelled(true);
+        if (shouldClearFire) {
+            entity.setFireTicks(0);
         }
     }
 }

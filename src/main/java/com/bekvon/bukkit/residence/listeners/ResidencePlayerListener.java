@@ -16,10 +16,12 @@ import org.bukkit.WeatherType;
 import org.bukkit.World;
 import org.bukkit.World.Environment;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.Sign;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Damageable;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LeashHitch;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -45,7 +47,6 @@ import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -163,50 +164,51 @@ public class ResidencePlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerPickupItemEvent(PlayerPickupItemEvent event) {
-        if (!Flags.itempickup.isGlobalyEnabled())
-            return;
-
         // As of 1.12 version EntityPickupItemEvent event needs to be used. This is only
         // for older servers
         // New handling located at ResidencePlayerListener1_12
-        if (Version.isCurrentEqualOrHigher(Version.v1_12_R1))
+        if (Version.isCurrentEqualOrHigher(Version.v1_12_0)) {
             return;
+        }
+        Item item = event.getItem();
 
-        ClaimedResidence res = plugin.getResidenceManager().getByLoc(event.getItem().getLocation());
-        if (res == null)
+        if (FlagPermissions.shouldIgnoreCheck(Flags.itempickup, item)) {
             return;
-        if (event.getPlayer().hasMetadata("NPC"))
+        }
+        Player player = event.getPlayer();
+
+        if (player.hasMetadata("NPC")) {
             return;
-        if (!res.getPermissions().playerHas(event.getPlayer(), Flags.itempickup, FlagCombo.OnlyFalse))
+        }
+        if (FlagPermissions.has(item.getLocation(), player, Flags.itempickup, true)) {
             return;
-        if (ResPerm.bypass_itempickup.hasPermission(event.getPlayer(), 10000L))
+        }
+        if (ResPerm.bypass_itempickup.hasPermission(player, 10000L)) {
             return;
+        }
+        lm.Flag_Deny.sendMessage(player, Flags.itempickup);
         event.setCancelled(true);
-        event.getItem().setPickupDelay(plugin.getConfigManager().getItemPickUpDelay() * 20);
+        item.setPickupDelay(plugin.getConfigManager().getItemPickUpDelay() * 20);
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerDropItemEvent(PlayerDropItemEvent event) {
 
-        if (!Flags.itemdrop.isGlobalyEnabled())
-            return;
-
         Player player = event.getPlayer();
 
-        ClaimedResidence res = ClaimedResidence.getByLoc(player.getLocation());
-
-        if (res == null)
+        if (FlagPermissions.shouldIgnoreCheck(Flags.itemdrop, player)) {
             return;
-
-        if (player.hasMetadata("NPC"))
+        }
+        if (player.hasMetadata("NPC")) {
             return;
-
-        if (!res.getPermissions().playerHas(player, Flags.itemdrop, FlagCombo.OnlyFalse))
+        }
+        if (FlagPermissions.has(player.getLocation(), player, Flags.itemdrop, true)) {
             return;
-
-        if (ResPerm.bypass_itemdrop.hasPermission(player, 10000L))
+        }
+        if (ResPerm.bypass_itemdrop.hasPermission(player, 10000L)) {
             return;
-
+        }
+        lm.Flag_Deny.sendMessage(player, Flags.itemdrop);
         event.setCancelled(true);
     }
 
@@ -1093,7 +1095,7 @@ public class ResidencePlayerListener implements Listener {
                 loc = block.getRelative(event.getBlockFace()).getLocation();
 
             } else if (isBuildClickBlockTop(blockType, heldItem)) {
-                loc = block.getLocation().clone().add(0, 1, 0);
+                loc = block.getRelative(BlockFace.UP).getLocation();
 
             }
         } else {
@@ -1402,13 +1404,25 @@ public class ResidencePlayerListener implements Listener {
             }
             held = CMIMaterial.get(item);
         }
-        if (Utils.isCopperGolem(entity)) {
-            if (ResidenceListener1_21.shouldDenyInteractCopperGolem(player, entity, item)) {
-                event.setCancelled(true);
-                return;
-            }
-        }
-        if (Flags.nametag.isGlobalyEnabled() && entity instanceof LivingEntity && held == CMIMaterial.NAME_TAG) {
+
+        if (Flags.commandblock.isGlobalyEnabled() && entity instanceof CommandMinecart) {
+            mainFlag = Flags.commandblock;
+
+        } else if (Flags.leash.isGlobalyEnabled() && entity instanceof LeashHitch) {
+            mainFlag = Flags.leash;
+
+        } else if (Flags.container.isGlobalyEnabled() && Utils.isContainerEntityWithoutGui(entity)) {
+            mainFlag = Flags.container;
+            subFlag = Flags.use;
+
+        } else if (Flags.trade.isGlobalyEnabled() && Utils.isAbstractVillager(entity)) {
+            mainFlag = Flags.trade;
+
+        } else if (Flags.dye.isGlobalyEnabled() && entity instanceof Sheep && held != null && held.containsCriteria(CMIMC.DYE)) {
+            mainFlag = Flags.dye;
+            subFlag = Flags.animalkilling;
+
+        } else if (Flags.nametag.isGlobalyEnabled() && entity instanceof LivingEntity && held == CMIMaterial.NAME_TAG) {
             mainFlag = Flags.nametag;
             if (Utils.isAnimal(entity)) {
                 subFlag = Flags.animalkilling;
@@ -1416,24 +1430,16 @@ public class ResidencePlayerListener implements Listener {
                 subFlag = Flags.mobkilling;
             }
 
-        } else if (Flags.dye.isGlobalyEnabled() && entity instanceof Sheep && held != null && held.containsCriteria(CMIMC.DYE)) {
-            mainFlag = Flags.dye;
+        } else if (Flags.copper.isGlobalyEnabled() && Utils.isReadyToChangeCopperGolem(entity, item)) {
+            mainFlag = Flags.copper;
             subFlag = Flags.animalkilling;
 
-        } else if (Flags.commandblock.isGlobalyEnabled() && entity instanceof CommandMinecart) {
-            mainFlag = Flags.commandblock;
-
-        } else if (Flags.container.isGlobalyEnabled() && Utils.isContainerEntityWithoutGui(entity)) {
-            mainFlag = Flags.container;
-            subFlag = Flags.use;
-
-        } else if (Flags.leash.isGlobalyEnabled() && entity instanceof LeashHitch) {
-            mainFlag = Flags.leash;
-
-        } else if (Flags.trade.isGlobalyEnabled() && Utils.isVillagerOrTrader(entity)) {
-            mainFlag = Flags.trade;
+        } else if (Flags.ignite.isGlobalyEnabled() && Utils.isIgniteTntSulfurCube(entity, item)) {
+            mainFlag = Flags.ignite;
+            subFlag = Flags.animalkilling;
 
         }
+
         if (mainFlag == null) {
             return;
         }
@@ -1450,7 +1456,7 @@ public class ResidencePlayerListener implements Listener {
         if (FlagPermissions.shouldIgnoreCheck(Flags.leash, entity)) {
             return;
         }
-        if (FlagPermissions.shouldDenyAndNotify(event.getPlayer(), entity, Flags.leash, null)) {
+        if (FlagPermissions.shouldDenyAndNotify(event.getPlayer(), entity, Flags.leash)) {
             event.setCancelled(true);
         }
     }
@@ -1463,7 +1469,7 @@ public class ResidencePlayerListener implements Listener {
         if (FlagPermissions.shouldIgnoreCheck(Flags.shear, player)) {
             return;
         }
-        if (FlagPermissions.shouldDenyAndNotify(player, event.getEntity(), Flags.shear, null)) {
+        if (FlagPermissions.shouldDenyAndNotify(player, event.getEntity(), Flags.shear)) {
             event.setCancelled(true);
         }
     }
@@ -1477,7 +1483,7 @@ public class ResidencePlayerListener implements Listener {
             if (FlagPermissions.shouldIgnoreCheck(Flags.riding, entity)) {
                 return;
             }
-            if (FlagPermissions.shouldDenyAndNotify((Player) entity, event.getVehicle(), Flags.riding, null)) {
+            if (FlagPermissions.shouldDenyAndNotify((Player) entity, event.getVehicle(), Flags.riding)) {
                 event.setCancelled(true);
             }
         } else {
@@ -1503,7 +1509,7 @@ public class ResidencePlayerListener implements Listener {
         if (!(holder instanceof Vehicle)) {
             return;
         }
-        if (FlagPermissions.shouldDenyAndNotify(player, (Vehicle) holder, Flags.container, null)) {
+        if (FlagPermissions.shouldDenyAndNotify(player, (Vehicle) holder, Flags.container)) {
             event.setCancelled(true);
         }
     }
@@ -1539,7 +1545,7 @@ public class ResidencePlayerListener implements Listener {
         if (plugin.isDisabledWorldListener(player)) {
             return;
         }
-        if (ResAdmin.isResAdmin(player)) {
+        if (player.hasMetadata("NPC") || ResAdmin.isResAdmin(player)) {
             return;
         }
         Block clickBlock = event.getBlockClicked();
@@ -1559,47 +1565,42 @@ public class ResidencePlayerListener implements Listener {
                 ? clickBlock.getLocation()
                 : clickBlock.getRelative(event.getBlockFace()).getLocation();
 
-        ClaimedResidence res = plugin.getResidenceManager().getByLoc(loc);
-        if (res != null) {
-            if (plugin.getConfigManager().preventRentModify() && plugin.getConfigManager().enabledRentSystem()) {
-                if (plugin.getRentManager().isRented(res)) {
-                    lm.Rent_ModifyDeny.sendMessage(player);
-                    event.setCancelled(true);
-                    return;
-                }
-            }
+        ClaimedResidence res = ClaimedResidence.getByLoc(loc);
+        ConfigManager cfg = plugin.getConfigManager();
 
-            if ((res.getPermissions().playerHas(player, Flags.build, FlagCombo.OnlyFalse))
-                    && plugin.getConfigManager().getNoPlaceWorlds().contains(loc.getWorld().getName())) {
-                if (cmat == CMIMaterial.LAVA_BUCKET || cmat == CMIMaterial.WATER_BUCKET || cmat.containsCriteria(CMIMC.BUCKETANIMAL)) {
-                    lm.Flag_Deny.sendMessage(player, Flags.build);
-                    event.setCancelled(true);
-                    return;
-                }
-            }
-        }
-
-        if (FlagPermissions.shouldDenyAndNotify(player, loc, Flags.build, null)) {
+        if (res != null && cfg.preventRentModify() && cfg.enabledRentSystem() && plugin.getRentManager().isRented(res)) {
+            lm.Rent_ModifyDeny.sendMessage(player);
             event.setCancelled(true);
             return;
         }
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(res, player);
 
-        int level = plugin.getConfigManager().getPlaceLevel();
-        if (res == null && plugin.getConfigManager().isNoLavaPlace() && loc.getBlockY() >= level - 1 && plugin.getConfigManager()
-                .getNoPlaceWorlds().contains(loc.getWorld().getName())) {
-            if (cmat == CMIMaterial.LAVA_BUCKET) {
-                lm.General_CantPlaceLava.sendMessage(player, level);
-                event.setCancelled(true);
+        if (!perms.playerHas(player, Flags.place, perms.playerHas(player, Flags.build, true))) {
+            lm.Flag_Deny.sendMessage(player, Flags.place);
+            event.setCancelled(true);
+            return;
+        }
+        if (res == null) {
+            boolean shouldDeny = (cfg.isNoLavaPlace() && cmat == CMIMaterial.LAVA_BUCKET)
+                    || (cfg.isNoWaterPlace() && (cmat == CMIMaterial.WATER_BUCKET || cmat.containsCriteria(CMIMC.BUCKETANIMAL)));
+
+            if (!shouldDeny) {
                 return;
             }
-        }
-
-        if (res == null && plugin.getConfigManager().isNoWaterPlace() && loc.getBlockY() >= level - 1 && plugin.getConfigManager()
-                .getNoPlaceWorlds().contains(loc.getWorld().getName())) {
-            if (cmat == CMIMaterial.WATER_BUCKET || cmat.containsCriteria(CMIMC.BUCKETANIMAL)) {
-                lm.General_CantPlaceWater.sendMessage(player, level);
-                event.setCancelled(true);
+            if (loc.getBlockY() < cfg.getPlaceLevel()) {
+                return;
             }
+            if (!cfg.getNoPlaceWorlds().contains(loc.getWorld().getName())) {
+                return;
+            }
+            int level = cfg.getPlaceLevel();
+
+            if (cmat == CMIMaterial.LAVA_BUCKET) {
+                lm.General_CantPlaceLava.sendMessage(player, level);
+            } else {
+                lm.General_CantPlaceWater.sendMessage(player, level);
+            }
+            event.setCancelled(true);
         }
     }
 
@@ -1610,7 +1611,7 @@ public class ResidencePlayerListener implements Listener {
         if (plugin.isDisabledWorldListener(player)) {
             return;
         }
-        if (ResAdmin.isResAdmin(player)) {
+        if (player.hasMetadata("NPC") || ResAdmin.isResAdmin(player)) {
             return;
         }
         // Cauldron uses CauldronLevelChangeEvent for checks on 1.9+
@@ -1620,12 +1621,17 @@ public class ResidencePlayerListener implements Listener {
         Location loc = event.getBlockClicked().getLocation();
 
         ClaimedResidence res = ClaimedResidence.getByLoc(loc);
-        if (res != null && plugin.getConfigManager().preventRentModify() && plugin.getConfigManager().enabledRentSystem() && plugin.getRentManager().isRented(res)) {
+        ConfigManager cfg = plugin.getConfigManager();
+
+        if (res != null && cfg.preventRentModify() && cfg.enabledRentSystem() && plugin.getRentManager().isRented(res)) {
             lm.Rent_ModifyDeny.sendMessage(player);
             event.setCancelled(true);
             return;
         }
-        if (FlagPermissions.shouldDenyAndNotify(player, loc, Flags.destroy, Flags.build)) {
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(res, player);
+
+        if (!perms.playerHas(player, Flags.destroy, perms.playerHas(player, Flags.build, true))) {
+            lm.Flag_Deny.sendMessage(player, Flags.destroy);
             event.setCancelled(true);
         }
     }

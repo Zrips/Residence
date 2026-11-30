@@ -139,6 +139,9 @@ Global:
     # Allows or denys sheep dyeing
     dye: true
     # Applies to: Both
+    # Allow or deny player opening sign edit GUI (1.20+)
+    editsign: true
+    # Applies to: Both
     # Allows or denys interaction with dragon egg
     egg: true
     # Applies to: Both
@@ -150,6 +153,9 @@ Global:
     # Applies to: Both
     # Allow or disallow teleporting to the residence with enderpearl
     enderpearl: true
+    # Applies to: Residence
+    # Allow or deny additional Flag checks for entities from outside the Residence (Paper 1.9.4+)
+    entityorigin: false
     # Applies to: Residence
     # Allows or denys explosions in residences
     explode: false
@@ -484,10 +490,12 @@ Global:
     dragongrief: DIRT
     dryup: BLUE_STAINED_GLASS_PANE
     dye: ORANGE_DYE
+    editsign: OAK_SIGN
     egg: EGG
     elytra: ELYTRA
     enchant: ENCHANTING_TABLE
     enderpearl: ENDER_PEARL
+    entityorigin: ENDER_EYE
     explode: TNT_MINECART
     falldamage: LEATHER_BOOTS
     fallinprotection: SAND

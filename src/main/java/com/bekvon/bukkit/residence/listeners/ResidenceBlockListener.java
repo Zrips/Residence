@@ -2,7 +2,6 @@ package com.bekvon.bukkit.residence.listeners;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,7 +12,6 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowman;
 import org.bukkit.entity.minecart.HopperMinecart;
@@ -38,7 +36,6 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.EntityBlockFormEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
-import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryType;
@@ -47,8 +44,6 @@ import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.metadata.FixedMetadataValue;
-import org.bukkit.metadata.MetadataValue;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -172,7 +167,7 @@ public class ResidenceBlockListener implements Listener {
 
         }
         // Prevent griefers from introducing vines, sculk blocks, etc. from outside into Residences
-        if (Flags.build.isGlobalyEnabled() && type != CMIMaterial.GRASS_BLOCK && type != CMIMaterial.MYCELIUM) {
+        if (Flags.place.isGlobalyEnabled() && type != CMIMaterial.GRASS_BLOCK && type != CMIMaterial.MYCELIUM) {
             ClaimedResidence sourceRes = ClaimedResidence.getByLoc(source.getLocation());
             if (shouldDenySpread(event.getNewState(), sourceRes, null)) {
                 event.setCancelled(true);
@@ -207,8 +202,12 @@ public class ResidenceBlockListener implements Listener {
             }
         }
         // Prevent griefers from placing tree-related blocks from outside into Residences
-        if (Flags.build.isGlobalyEnabled()) {
-            if (handlePlantGrowCrossResidence(event.getBlocks(), event.getLocation(), event.getPlayer())) {
+        if (Flags.place.isGlobalyEnabled()) {
+            Player player = event.getPlayer();
+            if (player != null && (player.hasMetadata("NPC") || ResAdmin.isResAdmin(player))) {
+                return;
+            }
+            if (handlePlantGrowCrossResidence(event.getBlocks(), event.getLocation(), player)) {
                 event.setCancelled(true);
             }
         }
@@ -221,7 +220,7 @@ public class ResidenceBlockListener implements Listener {
                 return false;
             }
             // cancel the event if the player lacks build permission at the source location
-            if (FlagPermissions.shouldDenyAndNotify(player, sourceLoc, Flags.build, null)) {
+            if (FlagPermissions.shouldDenyAndNotify(player, sourceLoc, Flags.place, Flags.build)) {
                 return true;
             }
         }
@@ -232,7 +231,7 @@ public class ResidenceBlockListener implements Listener {
         return false;
     }
 
-    private static boolean shouldDenySpread(@NotNull BlockState spread, @Nullable ClaimedResidence sourceRes, @Nullable Player player) {
+    public static boolean shouldDenySpread(@NotNull BlockState spread, @Nullable ClaimedResidence sourceRes, @Nullable Player player) {
 
         ClaimedResidence spreadRes = ClaimedResidence.getByLoc(spread.getLocation());
         // spread-block not in Res, skip check
@@ -243,11 +242,12 @@ public class ResidenceBlockListener implements Listener {
         if (sourceRes != null && (sourceRes == spreadRes || sourceRes.isOwner(spreadRes.getOwner()))) {
             return false;
         }
+        FlagPermissions perms = spreadRes.getPermissions();
         // source & spread-block not in same Res, not same Res owner
         if (player != null) {
-            return spreadRes.getPermissions().playerHas(player, Flags.build, FlagCombo.OnlyFalse);
+            return !perms.playerHas(player, Flags.place, perms.playerHas(player, Flags.build, true));
         } else {
-            return spreadRes.getPermissions().has(Flags.build, FlagCombo.OnlyFalse);
+            return !perms.has(Flags.place, perms.has(Flags.build, true));
         }
     }
 
@@ -271,23 +271,17 @@ public class ResidenceBlockListener implements Listener {
             return true;
         }
         ClaimedResidence res = ClaimedResidence.getByLoc(block.getLocation());
-        FlagPermissions perms;
 
-        if (res != null) {
-            if (Residence.getInstance().getConfigManager().enabledRentSystem()
-                    && Residence.getInstance().getConfigManager().preventRentModify()
-                    && res.isRented()) {
-                if (inform) {
-                    lm.Rent_ModifyDeny.sendMessage(player);
-                }
-                return false;
+        if (res != null && Residence.getInstance().getConfigManager().enabledRentSystem()
+                && Residence.getInstance().getConfigManager().preventRentModify() && res.isRented()) {
+            if (inform) {
+                lm.Rent_ModifyDeny.sendMessage(player);
             }
-            // In Residence, get Residence permission status
-            perms = res.getPermissions();
-        } else {
-            // Not in Residence, get World permission status
-            perms = Residence.getInstance().getWorldFlags().getPerms(player);
+            return false;
         }
+
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(res, player);
+
         boolean canBreak = perms.playerHas(player, Flags.destroy, perms.playerHas(player, Flags.build, true));
         // Residence raid active (not vanilla raid)
         if (res != null && ConfigManager.RaidEnabled && res.getRaid().isUnderRaid()) {
@@ -336,36 +330,58 @@ public class ResidenceBlockListener implements Listener {
             return;
         }
         Entity entity = event.getEntity();
+        Player player = null;
+        Flags mainFlag = null;
+        Flags subFlag = null;
 
         if (Flags.place.isGlobalyEnabled() && entity instanceof Player) {
-            Player player = (Player) entity;
-            // Prevent Frosted Ice generation from Frost Walker without notifying players
-            if (FlagPermissions.shouldDenyAndNotify(player, block, Flags.place, Flags.build, false)) {
-                event.setCancelled(true);
-            }
+            player = (Player) entity;
+            mainFlag = Flags.place;
+            subFlag = Flags.build;
 
         } else if (Flags.snowtrail.isGlobalyEnabled() && entity instanceof Snowman) {
-            FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
-            if (!perms.has(Flags.snowtrail, true)) {
-                event.setCancelled(true);
-            }
+            mainFlag = Flags.snowtrail;
 
         } else if (Flags.animalgriefing.isGlobalyEnabled() && Utils.isAnimal(entity)) {
-            FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
-            if (!perms.has(Flags.animalgriefing, perms.has(Flags.build, true))) {
-                event.setCancelled(true);
-            }
+            mainFlag = Flags.animalgriefing;
+            subFlag = Flags.build;
 
         } else if (Flags.mobgriefing.isGlobalyEnabled() && Utils.isMonster(entity)) {
-            FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
-            if (!perms.has(Flags.mobgriefing, perms.has(Flags.build, true))) {
+            mainFlag = Flags.mobgriefing;
+            subFlag = Flags.build;
+
+        } else if (Flags.place.isGlobalyEnabled()) {
+            mainFlag = Flags.place;
+            subFlag = Flags.build;
+
+        }
+
+        if (mainFlag == null) {
+            return;
+        }
+        if (player != null) {
+            if (FlagPermissions.shouldDenyAndNotify(player, block, mainFlag, subFlag)) {
                 event.setCancelled(true);
             }
 
-        } else if (Flags.build.isGlobalyEnabled()) {
-            FlagPermissions perms = FlagPermissions.getPerms(block.getLocation());
-            if (!perms.has(Flags.build, true)) {
+        } else {
+
+            ClaimedResidence targetRes = ClaimedResidence.getByLoc(block.getLocation());
+            FlagPermissions perms = FlagPermissions.getResOrWorldPerms(targetRes, block);
+            boolean result = (subFlag == null) || perms.has(subFlag, true);
+
+            if (!perms.has(mainFlag, result)) {
                 event.setCancelled(true);
+
+                // If snowtrail is allowed, check external snow golem trails
+            } else if (mainFlag == Flags.snowtrail && ResidenceEntityListener.shouldCheckOrigin(targetRes, perms)) {
+                Location origin = Utils.getSpawnLocation(entity);
+                boolean hasOrigin = origin != null;
+                ClaimedResidence originRes = hasOrigin ? ClaimedResidence.getByLoc(origin) : null;
+
+                if (ResidenceEntityListener.shouldDenyExternalOrigin(targetRes, perms, originRes, hasOrigin, Flags.place, Flags.build)) {
+                    event.setCancelled(true);
+                }
             }
 
         }
@@ -421,98 +437,8 @@ public class ResidenceBlockListener implements Listener {
         }
     }
 
-    public static final String SourceResidenceName = "SourceResidenceName";
-
-    @EventHandler
-    public void onEntityChangeBlock(EntityChangeBlockEvent event) {
-        // Disabling listener if flag disabled globally
-        if (!Flags.fallinprotection.isGlobalyEnabled())
-            return;
-        if (event.getEntityType() != EntityType.FALLING_BLOCK)
-            return;
-        Entity ent = event.getEntity();
-
-        if (!ent.hasMetadata(SourceResidenceName) && /*
-                                                      * Equals to air when generic falling block is spawned, not when falling block
-                                                      * originates from spawnegg
-                                                      */ event.getTo() == Material.AIR) {
-
-            ClaimedResidence res = plugin.getResidenceManager().getByLoc(ent.getLocation());
-            String resName = res == null ? "NULL" : res.getName();
-            ent.setMetadata(SourceResidenceName, new FixedMetadataValue(plugin, resName));
-            return;
-        }
-
-        ClaimedResidence res = plugin.getResidenceManager().getByLoc(ent.getLocation());
-
-        if (res != null && res.getPermissions().has(Flags.fallinprotection, FlagCombo.OnlyFalse))
-            return;
-
-        String resName = res == null ? "NULL" : res.getName();
-
-        String saved = "NULL";
-        if (!ent.hasMetadata(SourceResidenceName))
-            return;
-
-        @NotNull
-        List<MetadataValue> meta = ent.getMetadata(SourceResidenceName);
-
-        if (meta.isEmpty())
-            return;
-
-        saved = ent.getMetadata(SourceResidenceName).get(0).asString();
-
-        if (res == null || saved.equalsIgnoreCase(resName))
-            return;
-
-        event.setCancelled(true);
-        ent.remove();
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onBlockFall(EntityChangeBlockEvent event) {
-
-        Block block = event.getBlock();
-
-        if (FlagPermissions.shouldIgnoreCheck(Flags.fallinprotection, block)) {
-            return;
-        }
-        if (!plugin.getConfigManager().isBlockFall())
-            return;
-
-        if ((event.getEntityType() != EntityType.FALLING_BLOCK))
-            return;
-
-        Material typeTo = event.getTo();
-        if (typeTo.hasGravity() || CMIMaterial.get(typeTo).equals(CMIMaterial.SCAFFOLDING))
-            return;
-
-        if (!plugin.getConfigManager().getBlockFallWorlds().contains(block.getLocation().getWorld().getName()))
-            return;
-
-        if (block.getY() <= plugin.getConfigManager().getBlockFallLevel())
-            return;
-
-        ClaimedResidence res = plugin.getResidenceManager().getByLoc(block.getLocation());
-
-        if (res != null)
-            event.getEntity().setMetadata(SourceResidenceName, new FixedMetadataValue(plugin, res.getName()));
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onChestPlace(BlockPlaceEvent event) {
-
-        // disabling event on world
-        if (plugin.isDisabledWorldListener(event.getBlock()))
-            return;
+    private void handleNotifyNewPlayers(Player player) {
         if (!plugin.getConfigManager().ShowNoobMessage())
-            return;
-
-        Player player = event.getPlayer();
-        if (ResAdmin.isResAdmin(player))
-            return;
-        Block block = event.getBlock();
-        if (!CMIMaterial.get(block.getType()).containsCriteria(CMIMC.CHEST))
             return;
 
         if (plugin.getPlayerManager().getResidenceCount(player.getUniqueId()) != 0)
@@ -529,66 +455,8 @@ public class ResidenceBlockListener implements Listener {
         MessageInformed.add(player.getUniqueId());
     }
 
-    private boolean checkBlock(ClaimedResidence orRes, Location loc, Vector offset, Material type, Player player) {
-        Block b = loc.clone().add(offset).getBlock();
-        if (b.getType() != type)
-            return false;
-        ClaimedResidence res = plugin.getResidenceManager().getByLoc(b.getLocation());
-        return res != null && !res.equals(orRes) && !res.isOwner(player) && !res.isTrusted(player);
-    }
-
-    private static final List<Vector> chestVectors = new ArrayList<Vector>(Arrays.asList(
-            new Vector(0, 0, -1),
-            new Vector(0, 0, 1),
-            new Vector(1, 0, 0),
-            new Vector(-1, 0, 0)));
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onChestPlaceNearResidence(BlockPlaceEvent event) {
-
-        // disabling event on world
-        if (plugin.isDisabledWorldListener(event.getBlock()))
-            return;
-
-        Player player = event.getPlayer();
-        if (ResAdmin.isResAdmin(player))
-            return;
-
-        Block block = event.getBlock();
-
-        Material type = block.getType();
-
-        if (!CMIMaterial.get(type).containsCriteria(CMIMC.CHEST))
-            return;
-
-        ClaimedResidence orRes = plugin.getResidenceManager().getByLoc(block.getLocation());
-
-        for (Vector vector : chestVectors) {
-            if (!checkBlock(orRes, block.getLocation(), vector, type, player))
-                continue;
-
-            CMIActionBar.send(player, lm.General_CantPlaceChest.getMessage());
-            event.setCancelled(true);
-            return;
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onChestPlaceCreateRes(BlockPlaceEvent event) {
-        // disabling event on world
-        if (plugin.isDisabledWorldListener(event.getBlock()))
-            return;
+    private void handleNewPlayerChestPlaceCreateRes(Player player, Block block) {
         if (!plugin.getConfigManager().isNewPlayerUse())
-            return;
-
-        Player player = event.getPlayer();
-
-        if (ResAdmin.isResAdmin(player))
-            return;
-
-        Block block = event.getBlock();
-
-        if (!CMIMaterial.get(block.getType()).containsCriteria(CMIMC.CHEST))
             return;
 
         ResidencePlayer rp = ResidencePlayer.get(player);
@@ -612,6 +480,29 @@ public class ResidenceBlockListener implements Listener {
         if (created) {
             rp.getData().ownedResidence(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onChestPlace(BlockPlaceEvent event) {
+        // BlockMultiPlaceEvent uses separate check logic
+        if (event instanceof BlockMultiPlaceEvent) {
+            return;
+        }
+        Block block = event.getBlock();
+
+        if (plugin.isDisabledWorldListener(block)) {
+            return;
+        }
+        if (!CMIMaterial.get(block.getType()).containsCriteria(CMIMC.CHEST)) {
+            return;
+        }
+        Player player = event.getPlayer();
+
+        if (player.hasMetadata("NPC") || ResAdmin.isResAdmin(player)) {
+            return;
+        }
+        handleNotifyNewPlayers(player);
+        handleNewPlayerChestPlaceCreateRes(player, block);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -669,8 +560,8 @@ public class ResidenceBlockListener implements Listener {
             return true;
         }
         ClaimedResidence res = ClaimedResidence.getByLoc(block.getLocation());
+        CMIMaterial cmat = null;
         Material mat = block.getType();
-        FlagPermissions perms;
 
         if (res != null) {
             if (Residence.getInstance().getConfigManager().enabledRentSystem()
@@ -681,19 +572,17 @@ public class ResidenceBlockListener implements Listener {
                 }
                 return false;
             }
+            cmat = CMIMaterial.get(mat);
             // Residence item blacklist
-            if (!CMIMaterial.get(mat).isNone() && !res.getItemBlacklist().isAllowed(mat)) {
+            if (!cmat.isNone() && !res.getItemBlacklist().isAllowed(mat)) {
                 if (informPlayer) {
                     lm.General_ItemBlacklisted.sendMessage(player);
                 }
                 return false;
             }
-            // In Residence, get Residence permission status
-            perms = res.getPermissions();
-        } else {
-            // Not in Residence, get World permission status
-            perms = Residence.getInstance().getWorldFlags().getPerms(player);
         }
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(res, player);
+
         boolean canPlace = perms.playerHas(player, Flags.place, perms.playerHas(player, Flags.build, true));
         // Residence raid active (not vanilla raid)
         if (res != null && ConfigManager.RaidEnabled && res.getRaid().isUnderRaid()) {
@@ -702,19 +591,41 @@ public class ResidenceBlockListener implements Listener {
                 canPlace = true;
             }
         }
-        if (canPlace) {
-            return true;
-        }
-        if (Residence.getInstance().getItemManager().isIgnored(player, mat, block.getWorld())) {
-            return true;
-        }
-        if (ResPerm.bypass_build.hasPermission(player, 10000L)) {
+        if (canPlace || Residence.getInstance().getItemManager().isIgnored(player, mat, block.getWorld())
+                || ResPerm.bypass_build.hasPermission(player, 10000L)) {
+
+            if (cmat == null) {
+                cmat = CMIMaterial.get(mat);
+            }
+            // Prevent chest placement that merges chests across Residence boundaries
+            if (cmat.containsCriteria(CMIMC.CHEST)) {
+                return canPlaceChest(player, block, mat, res);
+            }
             return true;
         }
         if (informPlayer) {
             lm.Flag_Deny.sendMessage(player, Flags.place);
         }
         return false;
+    }
+
+    private static final BlockFace[] CHEST_FACES = {
+            BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
+    };
+
+    private static boolean canPlaceChest(Player player, Block block, Material chestType, ClaimedResidence res) {
+        for (BlockFace blockFace : CHEST_FACES) {
+            Block faceBlock = block.getRelative(blockFace);
+            if (faceBlock.getType() != chestType) {
+                continue;
+            }
+            ClaimedResidence faceRes = ClaimedResidence.getByLoc(faceBlock.getLocation());
+            if (faceRes != null && faceRes != res && !faceRes.isOwner(player) && !faceRes.isTrusted(player)) {
+                CMIActionBar.send(player, lm.General_CantPlaceChest.getMessage());
+                return false;
+            }
+        }
+        return true;
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -726,10 +637,7 @@ public class ResidenceBlockListener implements Listener {
             return;
         }
         ClaimedResidence pistonRes = ClaimedResidence.getByLoc(piston.getLocation());
-
-        FlagPermissions perms = (pistonRes != null)
-                ? pistonRes.getPermissions()
-                : Residence.getInstance().getWorldFlags().getPerms(piston.getWorld());
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(pistonRes, piston);
 
         if (!perms.has(Flags.piston, true)) {
             event.setCancelled(true);
@@ -769,10 +677,7 @@ public class ResidenceBlockListener implements Listener {
             return;
         }
         ClaimedResidence pistonRes = ClaimedResidence.getByLoc(piston.getLocation());
-
-        FlagPermissions perms = (pistonRes != null)
-                ? pistonRes.getPermissions()
-                : Residence.getInstance().getWorldFlags().getPerms(piston.getWorld());
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(pistonRes, piston);
 
         if (!perms.has(Flags.piston, true)) {
             event.setCancelled(true);
@@ -852,10 +757,7 @@ public class ResidenceBlockListener implements Listener {
         Block toBlock = event.getToBlock();
 
         ClaimedResidence targetRes = ClaimedResidence.getByLoc(toBlock.getLocation());
-
-        FlagPermissions perms = (targetRes != null)
-                ? targetRes.getPermissions()
-                : Residence.getInstance().getWorldFlags().getPerms(toBlock.getWorld());
+        FlagPermissions perms = FlagPermissions.getResOrWorldPerms(targetRes, toBlock);
 
         if (targetRes != null && perms.has(Flags.flowinprotection, FlagCombo.TrueOrNone)) {
 
@@ -978,7 +880,7 @@ public class ResidenceBlockListener implements Listener {
 
         Block block = event.getBlock();
 
-        if (FlagPermissions.shouldIgnoreCheck(Flags.build, block)) {
+        if (FlagPermissions.shouldIgnoreCheck(Flags.place, block)) {
             return;
         }
         if (CMIMaterial.get(block.getType()) != CMIMaterial.DISPENSER)
@@ -1016,7 +918,8 @@ public class ResidenceBlockListener implements Listener {
         if (sourceRes != null && (sourceRes == targetRes || sourceRes.isOwner(targetRes.getOwner()))) {
             return;
         }
-        if (targetRes.getPermissions().has(Flags.build, true)) {
+        FlagPermissions perms = targetRes.getPermissions();
+        if (perms.has(Flags.place, perms.has(Flags.build, true))) {
             return;
         }
         event.setCancelled(true);
@@ -1038,7 +941,7 @@ public class ResidenceBlockListener implements Listener {
 
         World world = event.getWorld();
 
-        if (FlagPermissions.shouldIgnoreCheck(Flags.build, world)) {
+        if (FlagPermissions.shouldIgnoreCheck(Flags.place, world)) {
             return;
         }
         if (!event.getReason().toString().equals("NETHER_PAIR"))
@@ -1056,31 +959,22 @@ public class ResidenceBlockListener implements Listener {
             return;
         }
         ArrayList<Vector> corners = getNetherPortalCorners(event);
-        FlagPermissions worldPerms = null;
 
         for (Vector one : corners) {
             Location loc = new Location(world, one.getX(), one.getY(), one.getZ());
-            ClaimedResidence res = ClaimedResidence.getByLoc(loc);
-            // Avoid repeatedly fetching world permissions
-            if (res == null && worldPerms == null) {
-                worldPerms = (player != null)
-                        ? Residence.getInstance().getWorldFlags().getPerms(player)
-                        : Residence.getInstance().getWorldFlags().getPerms(world);
-            }
-            FlagPermissions perms = (res != null)
-                    ? res.getPermissions()
-                    : worldPerms;
+            FlagPermissions perms = FlagPermissions.getPerms(loc);
 
-            boolean canBuild;
+            boolean canPlace;
             if (player != null) {
-                canBuild = perms.playerHas(player, Flags.build, true);
-                if (!canBuild) {
+                canPlace = perms.playerHas(player, Flags.place, perms.playerHas(player, Flags.build, true));
+            } else {
+                canPlace = perms.has(Flags.place, perms.has(Flags.build, true));
+            }
+
+            if (!canPlace) {
+                if (player != null) {
                     lm.Invalid_PortalDestination.sendMessage(player);
                 }
-            } else {
-                canBuild = perms.has(Flags.build, true);
-            }
-            if (!canBuild) {
                 event.setCancelled(true);
                 return;
             }
@@ -1147,21 +1041,29 @@ public class ResidenceBlockListener implements Listener {
         if (plugin.isDisabledWorldListener(block)) {
             return;
         }
-        if (Flags.firespread.isGlobalyEnabled() && event.getCause() == IgniteCause.SPREAD) {
-            if (FlagPermissions.has(block.getLocation(), Flags.firespread, FlagCombo.OnlyFalse)) {
-                event.setCancelled(true);
-            }
+        Flags flag = null;
+        Player player = null;
+        IgniteCause cause = event.getCause();
+
+        if (Flags.firespread.isGlobalyEnabled() && (cause == IgniteCause.LAVA || cause == IgniteCause.SPREAD)) {
+            flag = Flags.firespread;
 
         } else if (Flags.ignite.isGlobalyEnabled()) {
-            Player player = event.getPlayer();
-            if (player != null) {
-                if (FlagPermissions.shouldDenyAndNotify(player, block, Flags.ignite, null)) {
-                    event.setCancelled(true);
-                }
-            } else {
-                if (FlagPermissions.has(block.getLocation(), Flags.ignite, FlagCombo.OnlyFalse)) {
-                    event.setCancelled(true);
-                }
+            flag = Flags.ignite;
+            player = Utils.getPlayerSource(event.getIgnitingEntity());
+
+        }
+
+        if (flag == null) {
+            return;
+        }
+        if (player != null) {
+            if (FlagPermissions.shouldDenyAndNotify(player, block, flag, null)) {
+                event.setCancelled(true);
+            }
+        } else {
+            if (FlagPermissions.has(block.getLocation(), flag, FlagCombo.OnlyFalse)) {
+                event.setCancelled(true);
             }
         }
     }
