@@ -26,6 +26,14 @@ public class playerTempData {
     private StuckInfo stuckTeleportCounter = null;
 
     private long lastEnterLeaveInformTime = 0L;
+    private playerPersistentData persistentData = null;
+
+    public playerPersistentData getPersistentData(UUID uuid) {
+        if (persistentData == null) {
+            persistentData = playerPersistentData.get(uuid);
+        }
+        return persistentData;
+    }
 
     public ClaimedResidence getCurrentResidence() {
         return currentRes;
@@ -80,7 +88,7 @@ public class playerTempData {
     }
 
     public void setLastLocation(Location lastLocation) {
-        this.lastLocation = lastLocation.clone();
+        this.lastLocation = lastLocation == null ? null : lastLocation.clone();
     }
 
     public Location getLastInsideLoc() {

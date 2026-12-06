@@ -221,7 +221,7 @@ public class ResidenceLWCListener implements Module {
     @Override
     public void onRegisterProtection(LWCProtectionRegisterEvent event) {
         Player player = event.getPlayer();
-        FlagPermissions perms = FlagPermissions.getPerms(event.getBlock().getLocation(), player);
+        FlagPermissions perms = FlagPermissions.getPerms(event.getBlock(), player);
         boolean hasuse = perms.playerHas(player, Flags.use, true);
         if (!perms.playerHas(player, Flags.container, hasuse) && !ResPerm.bypass_container.hasPermission(player, 10000L)) {
             event.setCancelled(true);

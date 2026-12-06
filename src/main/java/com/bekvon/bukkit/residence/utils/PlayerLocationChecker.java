@@ -64,19 +64,19 @@ public class PlayerLocationChecker {
 
         playerData.setLastCheck(System.currentTimeMillis());
 
-        CMIScheduler.runAtLocation(Residence.getInstance(), player.getLocation(), () -> {
+        Location scheduledLoc = player.getLocation();
+        CMIScheduler.runAtLocation(Residence.getInstance(), scheduledLoc, () -> {
 
             if (player == null || !player.isOnline())
                 return;
 
             Location current = player.getLocation();
-            Location previous = playerData.getLastLocation(player.getLocation());
+            Location previous = playerData.getLastLocation(current);
 
             if (previous == null || hasChanged(previous, current)) {
                 onLocationChange(player, previous, current);
+                playerData.setLastLocation(current);
             }
-
-            playerData.setLastLocation(current);
         });
         return true;
     }

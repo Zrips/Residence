@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -247,6 +248,8 @@ public class ConfigManager {
 
     protected List<String> DisabledWorldsList = new ArrayList<String>();
     protected List<String> EnabledWorldsList = new ArrayList<String>();
+    protected Set<String> DisabledWorldsSet = Collections.emptySet();
+    protected Set<String> EnabledWorldsSet = Collections.emptySet();
 
     protected int rtCooldown;
     protected int rtMaxTries;
@@ -625,10 +628,12 @@ public class ConfigManager {
         c.addComment("Global.Optimizations.DisabledWorlds.BlackList", "List Of Worlds where this plugin is disabled", "Make sure that world names capitalization is correct",
                 "In case WhiteList contains any entries then this section is ignored entirely");
         DisabledWorldsList = c.get("Global.Optimizations.DisabledWorlds.BlackList", (List<String>) c.getC().getList("Global.Optimizations.DisabledWorlds.List", new ArrayList<String>()));
+        DisabledWorldsSet = DisabledWorldsList.isEmpty() ? Collections.emptySet() : new HashSet<String>(DisabledWorldsList);
 
         c.addComment("Global.Optimizations.DisabledWorlds.WhiteList", "List Of Worlds where this plugin is enabled", "Make sure that world names capitalization is correct",
                 "In case WhiteList contains any entries then BlackList section is ignored entirely");
         EnabledWorldsList = c.get("Global.Optimizations.DisabledWorlds.WhiteList", new ArrayList<String>());
+        EnabledWorldsSet = EnabledWorldsList.isEmpty() ? Collections.emptySet() : new HashSet<String>(EnabledWorldsList);
 
         c.addComment("Global.Optimizations.DisabledWorlds.DisableListeners", "Disables all listeners in included worlds");
         DisableListeners = c.get("Global.Optimizations.DisabledWorlds.DisableListeners", true);

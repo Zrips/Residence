@@ -715,8 +715,7 @@ public final class ResidenceAuditBridge {
         }
 
         rm.updateIndexedArea(targetNode, () -> {
-            targetNode.areas.clear();
-            targetNode.areas.putAll(builtAreas);
+            targetNode.replaceAreasAtomically(builtAreas);
         });
         if (targetNode.isTopArea() && plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled()) {
             plugin.getCrossServerManager().triggerAsyncSync();

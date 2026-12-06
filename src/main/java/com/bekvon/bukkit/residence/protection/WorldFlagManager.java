@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -22,6 +23,7 @@ public class WorldFlagManager {
     protected Map<String, Map<String, FlagPermissions>> groupperms;
     protected Map<String, FlagPermissions> worldperms;
     protected FlagPermissions globaldefaults;
+    private final ConcurrentHashMap<String, FlagPermissions> exactWorldPermsCache = new ConcurrentHashMap<>();
     private Residence plugin;
 
     public WorldFlagManager(Residence plugin) {
@@ -29,10 +31,14 @@ public class WorldFlagManager {
     }
 
     public void load() {
-        globaldefaults = new FlagPermissions();
-        worldperms = new HashMap<>();
-        groupperms = new HashMap<>();
-        this.parsePerms();
+        FlagPermissions nextGlobal = new FlagPermissions();
+        Map<String, FlagPermissions> nextWorld = new HashMap<>();
+        Map<String, Map<String, FlagPermissions>> nextGroup = new HashMap<>();
+        nextGlobal = parsePermsInto(nextGlobal, nextWorld, nextGroup);
+        this.globaldefaults = nextGlobal;
+        this.worldperms = nextWorld;
+        this.groupperms = nextGroup;
+        this.exactWorldPermsCache.clear();
     }
 
     public FlagPermissions getPerms(Player player) {
@@ -61,21 +67,45 @@ public class WorldFlagManager {
     }
 
     public FlagPermissions getPerms(World world) {
+        if (world == null)
+            return this.getPerms((String) null);
         return this.getPerms(world.getName());
     }
 
     public FlagPermissions getPerms(String world) {
-        world = world.toLowerCase();
-        FlagPermissions list = worldperms.get(world);
-        if (list == null) {
-            if (globaldefaults == null)
-                return new FlagPermissions();
-            return globaldefaults;
+        if (world == null) {
+            return globaldefaults != null ? globaldefaults : new FlagPermissions();
         }
+        FlagPermissions cached = exactWorldPermsCache.get(world);
+        if (cached != null) {
+            return cached;
+        }
+        FlagPermissions list = worldperms.get(world.toLowerCase());
+        if (list == null) {
+            list = globaldefaults;
+            if (list == null) {
+                return new FlagPermissions();
+            }
+        }
+        exactWorldPermsCache.putIfAbsent(world, list);
         return list;
     }
 
     public final void parsePerms() {
+        if (globaldefaults == null)
+            globaldefaults = new FlagPermissions();
+        if (worldperms == null)
+            worldperms = new HashMap<>();
+        if (groupperms == null)
+            groupperms = new HashMap<>();
+        globaldefaults = parsePermsInto(globaldefaults, worldperms, groupperms);
+        exactWorldPermsCache.clear();
+    }
+
+    private FlagPermissions parsePermsInto(
+            FlagPermissions globalTarget,
+            Map<String, FlagPermissions> worldTarget,
+            Map<String, Map<String, FlagPermissions>> groupTarget) {
         try {
             FileConfiguration flags = YamlConfiguration.loadConfiguration(new File(plugin.dataFolder, "flags.yml"));
             FileConfiguration groups = YamlConfiguration.loadConfiguration(new File(plugin.dataFolder, "groups.yml"));
@@ -85,9 +115,9 @@ public class WorldFlagManager {
                 if (keys != null) {
                     for (String key : keys) {
                         if (key.equalsIgnoreCase("Global")) {
-                            globaldefaults = FlagPermissions.parseFromConfigNode(key, flags.getConfigurationSection("Global.Flags"));
+                            globalTarget = FlagPermissions.parseFromConfigNode(key, flags.getConfigurationSection("Global.Flags"));
                         } else {
-                            worldperms.put(key.toLowerCase(), FlagPermissions.parseFromConfigNode(key, flags.getConfigurationSection("Global.Flags")));
+                            worldTarget.put(key.toLowerCase(), FlagPermissions.parseFromConfigNode(key, flags.getConfigurationSection("Global.Flags")));
                         }
                     }
                 }
@@ -98,10 +128,10 @@ public class WorldFlagManager {
                     Set<String> keys = flags.getConfigurationSection("Global.CommandLimits").getKeys(false);
                     if (keys != null) {
                         for (String key : keys) {
-                            if (key.equalsIgnoreCase("Global") && globaldefaults != null) {
-                                globaldefaults.parseCommandLimits(flags.getConfigurationSection("Global.CommandLimits." + key));
+                            if (key.equalsIgnoreCase("Global") && globalTarget != null) {
+                                globalTarget.parseCommandLimits(flags.getConfigurationSection("Global.CommandLimits." + key));
                             } else {
-                                FlagPermissions existing = worldperms.get(key.toLowerCase());
+                                FlagPermissions existing = worldTarget.get(key.toLowerCase());
                                 if (existing != null)
                                     existing.parseCommandLimits(flags.getConfigurationSection("Global.CommandLimits." + key));
                             }
@@ -112,13 +142,13 @@ public class WorldFlagManager {
                 e.printStackTrace();
             }
 
-            for (Entry<String, FlagPermissions> entry : worldperms.entrySet()) {
-                entry.getValue().setParent(globaldefaults);
+            for (Entry<String, FlagPermissions> entry : worldTarget.entrySet()) {
+                entry.getValue().setParent(globalTarget);
             }
 
             if (!groups.isConfigurationSection("Groups")) {
                 lm.consoleMessage(ChatColor.RED + "Your groups.yml file is incorrect!");
-                return;
+                return globalTarget;
             }
 
             if (flags.isConfigurationSection("Groups")) {
@@ -140,9 +170,9 @@ public class WorldFlagManager {
                         for (String wkey : worldkeys) {
                             FlagPermissions list = FlagPermissions.parseFromConfigNode(wkey, groups.getConfigurationSection("Groups." + key + ".Flags.World"));
                             if (wkey.equalsIgnoreCase("global")) {
-                                list.setParent(globaldefaults);
+                                list.setParent(globalTarget);
                                 perms.put(wkey.toLowerCase(), list);
-                                for (Entry<String, FlagPermissions> worldperm : worldperms.entrySet()) {
+                                for (Entry<String, FlagPermissions> worldperm : worldTarget.entrySet()) {
                                     list = FlagPermissions.parseFromConfigNode(wkey, groups.getConfigurationSection("Groups." + key + ".Flags.World"));
                                     list.setParent(worldperm.getValue());
                                     perms.put("global." + worldperm.getKey().toLowerCase(), list);
@@ -157,14 +187,14 @@ public class WorldFlagManager {
                             if (!wkey.startsWith("global.")) {
                                 list.setParent(perms.get("global." + wkey));
                                 if (list.getParent() == null) {
-                                    list.setParent(worldperms.get(wkey));
+                                    list.setParent(worldTarget.get(wkey));
                                 }
                                 if (list.getParent() == null) {
-                                    list.setParent(globaldefaults);
+                                    list.setParent(globalTarget);
                                 }
                             }
                         }
-                        groupperms.put(key.toLowerCase(), perms);
+                        groupTarget.put(key.toLowerCase(), perms);
 
                     }
                 }
@@ -172,5 +202,6 @@ public class WorldFlagManager {
         } catch (Exception ex) {
             Logger.getLogger(WorldFlagManager.class.getName()).log(Level.SEVERE, null, ex);
         }
+        return globalTarget;
     }
 }

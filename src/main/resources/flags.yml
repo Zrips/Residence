@@ -129,6 +129,12 @@ Global:
     # Applies to: Both
     # Allows or denys only destruction of blocks, overrides the build flag
     destroy: true
+    # Applies to: Residence
+    # Allows or denys dispensers, droppers, and crafters from firing
+    dispense: true
+    # Applies to: Residence
+    # Allows or denys dispensers, droppers, and crafters from firing across borders
+    dispense-cross: true
     # Applies to: Both
     # Allows or denys players to use redstone repeaters
     diode: true
@@ -226,6 +232,21 @@ Global:
     # Allows or denys fishing rod hooking entities
     hook: true
     # Applies to: Residence
+    # Allows or denys hoppers from picking up dropped items
+    hopper-pickup: true
+    # Applies to: Residence
+    # Allows or denys hoppers from receiving or inserting items
+    hopper-in: true
+    # Applies to: Residence
+    # Allows or denys hoppers from sending or pulling items out
+    hopper-out: true
+    # Applies to: Residence
+    # Allows or denys hoppers from moving or picking up items into the residence across borders
+    hopper-cross-in: true
+    # Applies to: Residence
+    # Allows or denys hoppers from moving or picking up items out of the residence across borders
+    hopper-cross-out: true
+    # Applies to: Residence
     # Prevent damage from magma blocks
     hotfloor: true
     # Applies to: Residence
@@ -270,6 +291,21 @@ Global:
     # Applies to: Both
     # Allows or denys players to use lunge enchant
     lunge: true
+    # Applies to: Residence
+    # Allows or denys hopper minecarts from picking up dropped items
+    minecart-pickup: true
+    # Applies to: Residence
+    # Allows or denys hopper minecarts from pulling or receiving items
+    minecart-in: true
+    # Applies to: Residence
+    # Allows or denys hopper minecarts from sending items out
+    minecart-out: true
+    # Applies to: Residence
+    # Allows or denys hopper minecarts from moving or picking up items into the residence across borders
+    minecart-cross-in: true
+    # Applies to: Residence
+    # Allows or denys hopper minecarts from moving or picking up items out of the residence across borders
+    minecart-cross-out: true
     # Applies to: Residence
     # Allow or deny derailed hopper minecarts from sucking items from containers
     minecartsuction: true
@@ -505,6 +541,8 @@ Global:
     day: DANDELION
     decay: OAK_LEAVES
     destroy: END_STONE
+    dispense: DISPENSER
+    dispense-cross: DROPPER
     diode: REPEATER
     door: OAK_DOOR
     dragongrief: DIRT
@@ -537,6 +575,11 @@ Global:
     honey: BEEHIVE
     honeycomb: BEE_NEST
     hook: FISHING_ROD
+    hopper-pickup: HOPPER
+    hopper-in: HOPPER
+    hopper-out: HOPPER
+    hopper-cross-in: HOPPER
+    hopper-cross-out: HOPPER
     hotfloor: MAGMA_BLOCK
     iceform: ICE
     icemelt: ICE
@@ -552,6 +595,11 @@ Global:
     lever: LEVER
     loom: LOOM
     lunge: IRON_SPEAR
+    minecart-pickup: HOPPER_MINECART
+    minecart-in: HOPPER_MINECART
+    minecart-out: HOPPER_MINECART
+    minecart-cross-in: HOPPER_MINECART
+    minecart-cross-out: HOPPER_MINECART
     minecartsuction: HOPPER_MINECART
     mobexpdrop: MELON_SEEDS
     mobgriefing: BONE
@@ -622,12 +670,17 @@ Global:
     container: false
     creeper: false
     destroy: false
+    dispense-cross: false
     explode: false
     firespread: false
     harvest: false
     hook: false
+    hopper-cross-in: false
+    hopper-cross-out: false
     ignite: false
     leash: false
+    minecart-cross-in: false
+    minecart-cross-out: false
     minecartsuction: false
     riding: false
     pistonprotection: true
@@ -650,6 +703,8 @@ Global:
     harvest: true
     hook: true
     ignite: true
+    itemdrop: true
+    itempickup: true
     leash: true
     mobkilling: true
     move: true
@@ -672,6 +727,8 @@ Global:
     harvest: true
     hook: true
     ignite: true
+    itemdrop: true
+    itempickup: true
     leash: true
     mobkilling: true
     move: true
@@ -713,6 +770,8 @@ Global:
     - destroy
     - harvest
     - hook
+    - itemdrop
+    - itempickup
     - leash
     - mobkilling
     - move

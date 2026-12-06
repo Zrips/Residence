@@ -165,51 +165,55 @@ public class ResidencePlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerPickupItemEvent(PlayerPickupItemEvent event) {
-        if (!Flags.itempickup.isGlobalyEnabled())
+        if (FlagPermissions.shouldIgnoreCheck(Flags.itempickup, event.getItem()))
             return;
 
         // As of 1.12 version EntityPickupItemEvent event needs to be used. This is only
         // for older servers
-        // New handling located at ResidencePlayerListener1_12
         if (Version.isCurrentEqualOrHigher(Version.v1_12_R1))
             return;
 
-        ClaimedResidence res = plugin.getResidenceManager().getByLoc(event.getItem().getLocation());
-        if (res == null)
+        Player player = event.getPlayer();
+        if (player.hasMetadata("NPC"))
             return;
-        if (event.getPlayer().hasMetadata("NPC"))
-            return;
-        if (!res.getPermissions().playerHas(event.getPlayer(), Flags.itempickup, FlagCombo.OnlyFalse))
-            return;
-        if (ResPerm.bypass_itempickup.hasPermission(event.getPlayer(), 10000L))
-            return;
-        event.setCancelled(true);
-        event.getItem().setPickupDelay(plugin.getConfigManager().getItemPickUpDelay() * 20);
+
+        if (!isPlayerItemFlagAllowed(player, event.getItem().getLocation(), Flags.itempickup, ResPerm.bypass_itempickup)) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerDropItemEvent(PlayerDropItemEvent event) {
-
-        if (!Flags.itemdrop.isGlobalyEnabled())
-            return;
-
         Player player = event.getPlayer();
-
-        ClaimedResidence res = ClaimedResidence.getByLoc(player.getLocation());
-
-        if (res == null)
+        if (FlagPermissions.shouldIgnoreCheck(Flags.itemdrop, player))
             return;
 
         if (player.hasMetadata("NPC"))
             return;
 
-        if (!res.getPermissions().playerHas(player, Flags.itemdrop, FlagCombo.OnlyFalse))
-            return;
+        if (!isPlayerItemFlagAllowed(player, player.getLocation(), Flags.itemdrop, ResPerm.bypass_itemdrop)
+                || (event.getItemDrop() != null && !isPlayerItemFlagAllowed(player, event.getItemDrop().getLocation(), Flags.itemdrop, ResPerm.bypass_itemdrop))) {
+            event.setCancelled(true);
+        }
+    }
 
-        if (ResPerm.bypass_itemdrop.hasPermission(player, 10000L))
-            return;
-
-        event.setCancelled(true);
+    private static boolean isPlayerItemFlagAllowed(Player player, Location loc, Flags flag, ResPerm bypassPerm) {
+        ClaimedResidence res = ClaimedResidence.getByLoc(loc);
+        Boolean explicit = null;
+        boolean effective;
+        if (res != null) {
+            explicit = res.getPermissions().getInheritedPlayerFlagState(player.getUniqueId(), flag);
+            effective = res.getPermissions().playerHas(player, flag, true);
+        } else {
+            effective = FlagPermissions.has(loc, player, flag, true);
+        }
+        return com.bekvon.bukkit.residence.protection.AutomationTransferPolicy.isPlayerItemActionAllowed(
+                ResAdmin.isResAdmin(player),
+                bypassPerm.hasPermission(player, 10000L),
+                res != null,
+                res != null && res.isOwner(player),
+                explicit,
+                effective);
     }
 
     // Adding to chat prefix main residence name
@@ -2564,7 +2568,7 @@ public class ResidencePlayerListener implements Listener {
         boolean changedResidence = !Objects.equals(resOld, res);
 
         if (res == null)
-            playerPersistentData.get(uuid).setLastOutsideLoc(loc);
+            tempData.getPersistentData(uuid).setLastOutsideLoc(loc);
 
         if (!changedResidence) {
             // In case we are inside same residence, we can assume we can move there

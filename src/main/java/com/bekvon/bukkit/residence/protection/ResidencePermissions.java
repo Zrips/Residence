@@ -242,7 +242,7 @@ public class ResidencePermissions extends FlagPermissions {
 
     @Override
     public boolean has(Flags flag, boolean def) {
-        return has(flag.toString(), def, true);
+        return super.has(flag, def, true);
     }
 
     @Override

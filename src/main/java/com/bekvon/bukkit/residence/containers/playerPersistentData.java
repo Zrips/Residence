@@ -34,7 +34,12 @@ public class playerPersistentData {
     }
 
     public static playerPersistentData get(UUID uuid) {
-        return playersData.computeIfAbsent(uuid, k -> new playerPersistentData());
+        playerPersistentData existing = playersData.get(uuid);
+        if (existing != null)
+            return existing;
+        playerPersistentData created = new playerPersistentData();
+        playerPersistentData prev = playersData.putIfAbsent(uuid, created);
+        return prev != null ? prev : created;
     }
 
     public static void remove(UUID uuid) {

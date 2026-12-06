@@ -433,7 +433,7 @@ public class ResidenceListener1_21 implements Listener {
     public static void onWindExplode(BlockExplodeEvent event) {
 
         if (Flags.windexplode.isGlobalyEnabled()) {
-            FlagPermissions originPerms = FlagPermissions.getPerms(event.getBlock().getLocation());
+            FlagPermissions originPerms = FlagPermissions.getPerms(event.getBlock());
             // Wind-Explode is prohibited at the origin location; cancel the event directly
             if (!originPerms.has(Flags.windexplode, originPerms.has(Flags.explode, true))) {
                 event.setCancelled(true);
