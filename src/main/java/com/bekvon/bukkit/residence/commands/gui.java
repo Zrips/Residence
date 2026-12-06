@@ -40,23 +40,28 @@ public class gui implements cmd {
         }
 
         if (args.length == 0) {
-            plugin.getResidenceListGui().openBrowser(player, FilterMode.ALL, SortMode.DEFAULT, null, resadmin, 1);
+            plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.ALL, null, resadmin, 1);
             return true;
         }
 
         String sub = args[0].toLowerCase();
         switch (sub) {
         case "all":
-            plugin.getResidenceListGui().openBrowser(player, FilterMode.ALL, SortMode.DEFAULT, null, resadmin, 1);
+            plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.ALL, null, resadmin, 1);
             return true;
         case "mine":
         case "my":
-            plugin.getResidenceListGui().openBrowser(player, FilterMode.MINE, SortMode.DEFAULT, null, resadmin, 1);
+            plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.MINE, null, resadmin, 1);
+            return true;
+        case "shared":
+        case "trusted":
+        case "friends":
+            plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.SHARED, null, resadmin, 1);
             return true;
         case "pinned":
         case "pin":
         case "fav":
-            plugin.getResidenceListGui().openBrowser(player, FilterMode.PINNED, SortMode.DEFAULT, null, resadmin, 1);
+            plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.PINNED, null, resadmin, 1);
             return true;
         case "batch":
             plugin.getResidenceListGui().openBatchBrowser(player, FilterMode.ALL, SortMode.DEFAULT, null, resadmin, 1);
@@ -217,8 +222,8 @@ public class gui implements cmd {
         ConfigReader c = Residence.getInstance().getLocaleManager().getLocaleConfig();
         c.get("Description", "Open Residence Browser & Management GUI");
         c.get("Info", Arrays.asList(
-                "&eUsage: &6/res gui [all|mine|pinned|manage|alias|desc|icon|toggle]",
+                "&eUsage: &6/res gui [all|mine|shared|pinned|batch|manage|alias|desc|icon|toggle]",
                 "Browse, favorite, like, manage, and teleport to local or cross-server residences."));
-        LocaleManager.addTabCompleteMain(this, "all%%mine%%pinned%%manage%%alias%%desc%%icon%%toggle", "[residence]");
+        LocaleManager.addTabCompleteMain(this, "all%%mine%%shared%%pinned%%batch%%manage%%alias%%desc%%icon%%toggle", "[residence]");
     }
 }

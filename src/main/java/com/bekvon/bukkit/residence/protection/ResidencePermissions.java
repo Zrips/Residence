@@ -523,6 +523,12 @@ public class ResidencePermissions extends FlagPermissions {
                     }
                 }
 
+                if (residence != null
+                        && Residence.getInstance().getCrossServerManager() != null
+                        && Residence.getInstance().getCrossServerManager().isEnabled()) {
+                    Residence.getInstance().getCrossServerManager().triggerAsyncSync();
+                }
+
                 return true;
             }
         }
@@ -656,8 +662,10 @@ public class ResidencePermissions extends FlagPermissions {
                         break;
                     }
                 }
-                if (residence != null && residence.isTopArea()
-                        && (Flags.tp.toString().equalsIgnoreCase(flag) || Flags.hidden.toString().equalsIgnoreCase(flag))
+                if (residence != null
+                        && (Flags.tp.toString().equalsIgnoreCase(flag)
+                                || Flags.hidden.toString().equalsIgnoreCase(flag)
+                                || Flags.move.toString().equalsIgnoreCase(flag))
                         && Residence.getInstance().getCrossServerManager() != null
                         && Residence.getInstance().getCrossServerManager().isEnabled()) {
                     Residence.getInstance().getCrossServerManager().triggerAsyncSync();
@@ -689,6 +697,11 @@ public class ResidencePermissions extends FlagPermissions {
             }
             super.removeAllPlayerFlags(targetPlayerUUID);
             lm.Flag_RemovedAll.sendMessage(sender, ResidencePlayer.getName(targetPlayerUUID), this.residence.getName());
+            if (residence != null
+                    && Residence.getInstance().getCrossServerManager() != null
+                    && Residence.getInstance().getCrossServerManager().isEnabled()) {
+                Residence.getInstance().getCrossServerManager().triggerAsyncSync();
+            }
             return true;
         }
         return false;

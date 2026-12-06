@@ -3,6 +3,7 @@ package com.bekvon.bukkit.residence.protection;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -326,6 +327,14 @@ public class ResidenceManager implements ResidenceInterface {
             lm.Residence_AlreadyExists.sendMessage(player, residences.get(resName.toLowerCase()).getResidenceName());
             return false;
         }
+        if (plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled()) {
+            String conflictSrv = plugin.getCrossServerManager().findRemoteConflictServer(resName);
+            if (conflictSrv != null) {
+                lm.Residence_AlreadyExistsCrossServer.sendMessage(player, resName,
+                        plugin.getCrossServerManager().getServerDisplayName(conflictSrv));
+                return false;
+            }
+        }
 
         newRes.BlockSellPrice = 0D;
 
@@ -485,10 +494,14 @@ public class ResidenceManager implements ResidenceInterface {
             }
         }
 
-        plugin.getInfoPageManager().printListInfo(sender, targetUuid, ownedResidences, page, resadmin, world);
-        if (world == null && page == 1 && plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled()) {
-            printRemoteResidences(sender, plugin.getCrossServerManager().getRemoteResidencesByOwner(targetUuid), hidden, resadmin);
-        }
+        List<RemoteResidenceEntry> remotes = (plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled())
+                ? filterVisibleRemotes(sender, plugin.getCrossServerManager().getRemoteResidencesByOwner(targetUuid), hidden, resadmin, world)
+                : Collections.emptyList();
+        String targetName = plugin.getInfoPageManager().resolveTargetPlayerName(targetUuid);
+        String cmd = resadmin ? "resadmin" : "res";
+        String worldName = world != null ? " " + world.getName() : "";
+        plugin.getInfoPageManager().printUnifiedListInfo(sender, targetName, ownedResidences, remotes, page, resadmin, world,
+                cmd + " list text " + targetName + worldName);
     }
 
     public void listArchivedResidences(CommandSender sender, String holderDisplayName, int page, boolean resadmin, World world) {
@@ -511,10 +524,13 @@ public class ResidenceManager implements ResidenceInterface {
         String label = holderDisplayName != null && !holderDisplayName.isEmpty()
                 ? holderDisplayName
                 : plugin.getConfigManager().getAutoCleanUserName();
-        plugin.getInfoPageManager().printListInfoForTargetName(sender, label, archivedMap, page, resadmin, world);
-        if (world == null && page == 1 && plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled()) {
-            printRemoteResidences(sender, plugin.getCrossServerManager().getRemoteArchivedResidences(), showHidden, resadmin);
-        }
+        List<RemoteResidenceEntry> remotes = (plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled())
+                ? filterVisibleRemotes(sender, plugin.getCrossServerManager().getRemoteArchivedResidences(), showHidden, resadmin, world)
+                : Collections.emptyList();
+        String cmd = resadmin ? "resadmin" : "res";
+        String worldName = world != null ? " " + world.getName() : "";
+        plugin.getInfoPageManager().printUnifiedListInfo(sender, label, archivedMap, remotes, page, resadmin, world,
+                cmd + " list text " + label + worldName);
     }
 
     public void listAllResidences(CommandSender sender, int page) {
@@ -523,59 +539,31 @@ public class ResidenceManager implements ResidenceInterface {
 
     public void listAllResidences(CommandSender sender, int page, boolean showhidden, World world) {
         TreeMap<String, ClaimedResidence> list = getFromAllResidencesMap(showhidden, false, world);
-        plugin.getInfoPageManager().printListInfo(sender, (UUID) null, list, page, showhidden, world);
-        if (world == null && page == 1 && plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled()) {
-            printRemoteResidences(sender, plugin.getCrossServerManager().getRemoteResidences(), showhidden, showhidden);
-        }
+        List<RemoteResidenceEntry> remotes = (plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled())
+                ? filterVisibleRemotes(sender, plugin.getCrossServerManager().getRemoteResidences(), showhidden, showhidden, world)
+                : Collections.emptyList();
+        String cmd = showhidden ? "resadmin" : "res";
+        String worldName = world != null ? " " + world.getName() : "";
+        plugin.getInfoPageManager().printUnifiedListInfo(sender, (String) null, list, remotes, page, showhidden, world,
+                cmd + " listall text" + worldName);
     }
 
-    private void printRemoteResidences(CommandSender sender, List<RemoteResidenceEntry> remotes, boolean showHidden, boolean resadmin) {
+    private List<RemoteResidenceEntry> filterVisibleRemotes(CommandSender sender, List<RemoteResidenceEntry> remotes,
+            boolean showHidden, boolean resadmin, World world) {
         if (remotes == null || remotes.isEmpty())
-            return;
+            return Collections.emptyList();
         List<RemoteResidenceEntry> visible = new ArrayList<>();
         UUID viewerUuid = sender instanceof Player ? ((Player) sender).getUniqueId() : null;
         for (RemoteResidenceEntry e : remotes) {
-            if (!showHidden && !resadmin && e.isHidden() && !e.isOwner(viewerUuid))
+            if (e == null || e.isSubzone())
+                continue;
+            if (world != null && !world.getName().equalsIgnoreCase(e.getWorldName()))
+                continue;
+            if (!showHidden && !resadmin && e.isHidden() && !e.isOwner(viewerUuid) && !e.isSharedWith(viewerUuid))
                 continue;
             visible.add(e);
         }
-        if (visible.isEmpty())
-            return;
-
-        sender.sendMessage(CMIChatColor.translate("&e--- Cross-Server Residences (&6" + visible.size() + "&e) ---"));
-        int maxShown = 10;
-        for (int i = 0; i < Math.min(visible.size(), maxShown); i++) {
-            RemoteResidenceEntry e = visible.get(i);
-            String serverLabel = plugin.getConfigManager().getCrossServerDisplayName(e.getServerName());
-            String ownerSuffix = "&f" + e.getOwnerName();
-            if (plugin.getCleanupReclaimManager() != null && plugin.getCleanupReclaimManager().isArchivedHolder(e.getOwnerName())) {
-                com.bekvon.bukkit.residence.storage.CleanupReclaimManager.ReclaimEntry arc = plugin.getCleanupReclaimManager()
-                        .getArchivedEntry(e.getServerName(), e.getResName(), e.getResUuid());
-                if (arc != null && arc.getOriginalOwnerUuid() != null) {
-                    String seen = plugin.getCrossServerManager().formatLastSeenValue(arc.getOriginalOwnerUuid(), false);
-                    ownerSuffix = "&c" + e.getOwnerName() + lm.Residence_ListArchivedSuffix.getMessage(arc.getOriginalOwnerName(), seen);
-                } else {
-                    ownerSuffix = "&c" + e.getOwnerName() + lm.Residence_ListArchivedUnknownSuffix.getMessage();
-                }
-            } else if (e.getOwnerUuid() != null && !e.getOwnerUuid().equals(plugin.getServerUUID())) {
-                String seen = plugin.getCrossServerManager().formatLastSeenValue(e.getOwnerUuid(), false);
-                ownerSuffix = "&f" + e.getOwnerName() + lm.Residence_ListLastSeenSuffix.getMessage(seen);
-            }
-            String line = CMIChatColor.translate("&6[" + serverLabel + "&6] &e" + e.getDisplayName()
-                    + " &7(" + e.getWorldName() + ") &8- " + ownerSuffix);
-            if (sender instanceof Player) {
-                RawMessage rm = new RawMessage();
-                rm.addText(line)
-                        .addHover(CMIChatColor.translate("&eClick to teleport: &6/res tp " + e.getQualifiedName()))
-                        .addCommand("res tp " + e.getQualifiedName());
-                rm.show(sender);
-            } else {
-                sender.sendMessage(line);
-            }
-        }
-        if (visible.size() > maxShown) {
-            sender.sendMessage(CMIChatColor.translate("&7... and " + (visible.size() - maxShown) + " more. Use &e/res gui &7to browse all."));
-        }
+        return visible;
     }
 
     public void listAllResidences(CommandSender sender, int page, boolean showhidden) {
@@ -1866,6 +1854,15 @@ public class ResidenceManager implements ResidenceInterface {
                 lm.Residence_AlreadyExists.sendMessage(sender, newName);
                 return false;
             }
+            if (!oldName.equalsIgnoreCase(newName) && plugin.getCrossServerManager() != null
+                    && plugin.getCrossServerManager().isEnabled()) {
+                String conflictSrv = plugin.getCrossServerManager().findRemoteConflictServer(newName);
+                if (conflictSrv != null) {
+                    lm.Residence_AlreadyExistsCrossServer.sendMessage(sender, newName,
+                            plugin.getCrossServerManager().getServerDisplayName(conflictSrv));
+                    return false;
+                }
+            }
 
             ResidenceRenameEvent resevent = new ResidenceRenameEvent(res, newName, oldName);
             plugin.getServ().getPluginManager().callEvent(resevent);
@@ -1874,11 +1871,30 @@ public class ResidenceManager implements ResidenceInterface {
                 return false;
 
             newName = resevent.getNewResidenceName();
+            if (newName == null || !Utils.verifyResidenceName(sender, newName))
+                return false;
+            boolean nameChanged = !oldName.equalsIgnoreCase(newName);
+            if (nameChanged) {
+                if (residences.containsKey(newName.toLowerCase())) {
+                    lm.Residence_AlreadyExists.sendMessage(sender, newName);
+                    return false;
+                }
+                if (plugin.getCrossServerManager() != null && plugin.getCrossServerManager().isEnabled()) {
+                    String conflictSrv = plugin.getCrossServerManager().findRemoteConflictServer(newName);
+                    if (conflictSrv != null) {
+                        lm.Residence_AlreadyExistsCrossServer.sendMessage(sender, newName,
+                                plugin.getCrossServerManager().getServerDisplayName(conflictSrv));
+                        return false;
+                    }
+                }
+            }
 
             res.setName(newName);
 
             residences.put(newName.toLowerCase(), res);
-            residences.remove(oldName.toLowerCase());
+            if (nameChanged) {
+                residences.remove(oldName.toLowerCase());
+            }
 
             plugin.getSignUtil().updateSignResName(res);
 

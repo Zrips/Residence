@@ -14,6 +14,7 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -42,6 +43,9 @@ import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
+import com.bekvon.bukkit.residence.protection.ResidencePermissions;
+import com.bekvon.bukkit.residence.protection.SharedAccessPolicy;
+import com.bekvon.bukkit.residence.protection.SharedAccessPolicy.MemberRole;
 import com.bekvon.bukkit.residence.storage.CleanupReclaimManager;
 import com.bekvon.bukkit.residence.storage.CleanupReclaimManager.ReclaimEntry;
 
@@ -61,10 +65,13 @@ public class ResidenceListGui implements Listener {
 
     public static final int MAX_ALIAS_LENGTH = 64;
     public static final int MAX_DESCRIPTION_LENGTH = 256;
+    private static final Object SUBZONE_FOLDER_TOKEN = new Object();
+    private static final Object BACK_TO_MAIN_SHARED_TOKEN = new Object();
 
     public enum FilterMode {
         ALL,
         MINE,
+        SHARED,
         PINNED;
 
         public FilterMode next() {
@@ -76,8 +83,9 @@ public class ResidenceListGui implements Listener {
     public enum SortMode {
         DEFAULT,
         LIKES,
-        NAME,
-        NEWEST;
+        NEWEST,
+        ACTIVE,
+        NAME;
 
         public SortMode next() {
             SortMode[] vals = values();
@@ -85,11 +93,18 @@ public class ResidenceListGui implements Listener {
         }
     }
 
+    public enum MemberFilterMode {
+        ALL,
+        TRUSTED,
+        BLOCKED
+    }
+
     private enum EditField {
         ALIAS,
         DESCRIPTION,
         ADD_MEMBER,
-        ORIGINAL_OWNER
+        ORIGINAL_OWNER,
+        BROWSER_SEARCH
     }
 
     private static final class PendingEdit {
@@ -98,18 +113,24 @@ public class ResidenceListGui implements Listener {
         final EditField field;
         final boolean resadmin;
         final Runnable reopenCallback;
+        final Consumer<String> textCallback;
         final long expiresAt;
 
         PendingEdit(String serverName, String resName, EditField field, boolean resadmin) {
-            this(serverName, resName, field, resadmin, null);
+            this(serverName, resName, field, resadmin, null, null);
         }
 
         PendingEdit(String serverName, String resName, EditField field, boolean resadmin, Runnable reopenCallback) {
+            this(serverName, resName, field, resadmin, reopenCallback, null);
+        }
+
+        PendingEdit(String serverName, String resName, EditField field, boolean resadmin, Runnable reopenCallback, Consumer<String> textCallback) {
             this.serverName = serverName;
             this.resName = resName;
             this.field = field;
             this.resadmin = resadmin;
             this.reopenCallback = reopenCallback;
+            this.textCallback = textCallback;
             this.expiresAt = System.currentTimeMillis() + 60_000L;
         }
     }
@@ -132,16 +153,29 @@ public class ResidenceListGui implements Listener {
         return batchSelections.computeIfAbsent(adminUuid, k -> Collections.synchronizedSet(new LinkedHashSet<>()));
     }
 
+    public void openBrowserWithPrefs(Player player, FilterMode filter, String serverFilter, boolean resadmin, int page) {
+        PlayerGuiPrefs prefs = (player != null && plugin.getGuiMetaManager() != null)
+                ? plugin.getGuiMetaManager().getPlayerPrefs(player.getUniqueId())
+                : PlayerGuiPrefs.defaults();
+        openBrowserInternal(player, filter, prefs.getSortMode(), serverFilter, null, null, false, false,
+                prefs.isTpOnly(), null, false, resadmin, page);
+    }
+
     public void openBrowser(Player player, FilterMode filter, SortMode sort, String serverFilter, boolean resadmin, int page) {
-        openBrowserInternal(player, filter, sort, serverFilter, null, null, false, false, resadmin, page);
+        PlayerGuiPrefs prefs = (player != null && plugin.getGuiMetaManager() != null)
+                ? plugin.getGuiMetaManager().getPlayerPrefs(player.getUniqueId())
+                : PlayerGuiPrefs.defaults();
+        SortMode effectiveSort = sort == null ? prefs.getSortMode() : sort;
+        openBrowserInternal(player, filter, effectiveSort, serverFilter, null, null, false, false,
+                prefs.isTpOnly(), null, false, resadmin, page);
     }
 
     public void openBrowserForOwner(Player player, UUID ownerUuid, String ownerName, boolean resadmin, int page) {
-        openBrowserInternal(player, FilterMode.ALL, SortMode.DEFAULT, null, ownerUuid, ownerName, false, false, resadmin, page);
+        openBrowserInternal(player, FilterMode.ALL, SortMode.DEFAULT, null, ownerUuid, ownerName, false, false, false, null, false, resadmin, page);
     }
 
     public void openBrowserForArchivedHolder(Player player, String holderName, boolean resadmin, int page) {
-        openBrowserInternal(player, FilterMode.ALL, SortMode.DEFAULT, null, null, holderName, true, false, resadmin, page);
+        openBrowserInternal(player, FilterMode.ALL, SortMode.DEFAULT, null, null, holderName, true, false, false, null, false, resadmin, page);
     }
 
     public void openBatchBrowser(Player player, FilterMode filter, SortMode sort, String serverFilter, boolean resadmin, int page) {
@@ -149,16 +183,29 @@ public class ResidenceListGui implements Listener {
             lm.General_AdminOnly.sendMessage(player);
             return;
         }
-        openBrowserInternal(player, filter, sort, serverFilter, null, null, false, true, true, page);
+        openBrowserInternal(player, filter, sort, serverFilter, null, null, false, true, false, null, false, true, page);
     }
 
     public void openBrowser(Player player, FilterMode filter, SortMode sort, String serverFilter,
             UUID ownerFilter, String ownerFilterName, boolean resadmin, int page) {
-        openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName, false, false, resadmin, page);
+        PlayerGuiPrefs prefs = (player != null && plugin.getGuiMetaManager() != null)
+                ? plugin.getGuiMetaManager().getPlayerPrefs(player.getUniqueId())
+                : PlayerGuiPrefs.defaults();
+        SortMode effectiveSort = sort == null ? prefs.getSortMode() : sort;
+        openBrowserInternal(player, filter, effectiveSort, serverFilter, ownerFilter, ownerFilterName, false, false,
+                prefs.isTpOnly(), null, false, resadmin, page);
     }
 
     private void openBrowserInternal(Player player, FilterMode filter, SortMode sort, String serverFilter,
-            UUID ownerFilter, String ownerFilterName, boolean archivedHolderOnly, boolean batchMode, boolean resadmin, int page) {
+            UUID ownerFilter, String ownerFilterName, boolean archivedHolderOnly, boolean batchMode,
+            boolean tpOnly, String searchQuery, boolean resadmin, int page) {
+        openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName, archivedHolderOnly,
+                batchMode, tpOnly, searchQuery, false, resadmin, page);
+    }
+
+    private void openBrowserInternal(Player player, FilterMode filter, SortMode sort, String serverFilter,
+            UUID ownerFilter, String ownerFilterName, boolean archivedHolderOnly, boolean batchMode,
+            boolean tpOnly, String searchQuery, boolean subzoneSharedView, boolean resadmin, int page) {
         if (player == null || !player.isOnline())
             return;
 
@@ -170,158 +217,329 @@ public class ResidenceListGui implements Listener {
         boolean adminCapable = canUseAdminBatch(player, resadmin);
         boolean effectiveBatch = batchMode && adminCapable;
         boolean effectiveResAdmin = effectiveBatch ? true : resadmin;
+        boolean effectiveTpOnly = !effectiveBatch && tpOnly;
+        boolean effectiveSubzoneShared = !effectiveBatch && ownerFilter == null && !archivedHolderOnly
+                && filter == FilterMode.SHARED && subzoneSharedView;
+        String cleanQuery = (searchQuery == null || searchQuery.trim().isEmpty()) ? null : searchQuery.trim();
 
         List<RemoteResidenceEntry> entries = collectFilteredEntries(
-                player, filter, sort, serverFilter, ownerFilter, archivedHolderOnly, effectiveResAdmin);
-        int maxPages = Math.max(1, (entries.size() + 44) / 45);
+                player, filter, sort, serverFilter, ownerFilter, archivedHolderOnly, effectiveTpOnly, cleanQuery, effectiveResAdmin);
+        List<RemoteResidenceEntry> sharedSubzones = (!effectiveBatch && ownerFilter == null && !archivedHolderOnly && filter == FilterMode.SHARED)
+                ? collectSharedSubzoneEntries(player, sort, serverFilter, cleanQuery, effectiveResAdmin)
+                : Collections.emptyList();
+
+        List<Object> displayItems = new ArrayList<>();
+        if (effectiveSubzoneShared) {
+            displayItems.add(BACK_TO_MAIN_SHARED_TOKEN);
+            displayItems.addAll(sharedSubzones);
+        } else {
+            if (!effectiveBatch && ownerFilter == null && !archivedHolderOnly && filter == FilterMode.SHARED && !sharedSubzones.isEmpty()) {
+                displayItems.add(SUBZONE_FOLDER_TOKEN);
+            }
+            displayItems.addAll(entries);
+        }
+
+        int maxPages = Math.max(1, (displayItems.size() + 35) / 36);
         int safePage = Math.max(1, Math.min(page, maxPages));
-        PageInfo pi = new PageInfo(45, entries.size(), safePage);
+        PageInfo pi = new PageInfo(36, displayItems.size(), safePage);
 
         Set<String> selectedKeys = effectiveBatch ? getOrCreateBatchSelection(player.getUniqueId()) : Collections.emptySet();
         String title = effectiveBatch
                 ? lm.Gui_Batch_Title.getMessage(selectedKeys.size(), pi.getCurrentPage(), Math.max(1, pi.getTotalPages()))
-                : buildBrowserTitle(filter, serverFilter, ownerFilterName, pi);
+                : buildBrowserTitle(filter, serverFilter, ownerFilterName, cleanQuery, effectiveSubzoneShared, sharedSubzones.size(), pi);
 
         CMIGui gui = new CMIGui(player) {
             @Override
             public void pageChange(int newPage) {
                 openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                        archivedHolderOnly, effectiveBatch, resadmin, newPage);
+                        archivedHolderOnly, effectiveBatch, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, newPage);
             }
         };
         gui.setTitle(title);
         gui.setInvSize(GUIRows.r6);
 
-        int slot = 0;
-        for (RemoteResidenceEntry entry : entries) {
-            if (pi.isContinue())
-                continue;
-            if (pi.isBreak())
-                break;
+        // Row 1 (Slots 0..8): Modern Browser Toolbar
+        boolean specialOwnerView = (ownerFilter != null || archivedHolderOnly);
+        addBrowserFilterTab(gui, 0, CMIMaterial.GRASS_BLOCK, lm.Gui_Filter_All.getMessage(),
+                !specialOwnerView && filter == FilterMode.ALL, () -> openBrowserInternal(
+                        player, FilterMode.ALL, sort, serverFilter, null, null, false, effectiveBatch, tpOnly, cleanQuery, resadmin, 1));
+        addBrowserFilterTab(gui, 1, CMIMaterial.OAK_DOOR, lm.Gui_Filter_Mine.getMessage(),
+                !specialOwnerView && filter == FilterMode.MINE, () -> openBrowserInternal(
+                        player, FilterMode.MINE, sort, serverFilter, null, null, false, effectiveBatch, tpOnly, cleanQuery, resadmin, 1));
+        addBrowserFilterTab(gui, 2, CMIMaterial.NAME_TAG, lm.Gui_Filter_Shared.getMessage(),
+                !specialOwnerView && filter == FilterMode.SHARED, () -> openBrowserInternal(
+                        player, FilterMode.SHARED, sort, serverFilter, null, null, false, effectiveBatch, tpOnly, cleanQuery, resadmin, 1));
+        addBrowserFilterTab(gui, 3, CMIMaterial.NETHER_STAR, lm.Gui_Filter_Pinned.getMessage(),
+                !specialOwnerView && filter == FilterMode.PINNED, () -> openBrowserInternal(
+                        player, FilterMode.PINNED, sort, serverFilter, null, null, false, effectiveBatch, tpOnly, cleanQuery, resadmin, 1));
 
-            final RemoteResidenceEntry target = entry;
-            if (effectiveBatch) {
-                String resKey = target.getResName().toLowerCase(Locale.ROOT);
-                boolean isSelected = target.isLocal() && selectedKeys.contains(resKey);
-                ItemStack batchItem = buildBatchEntryItem(player, target, isSelected);
-                CMIGuiButton btn = new CMIGuiButton(slot++, batchItem) {
-                    @Override
-                    public void click(GUIClickType type) {
-                        if (type == GUIClickType.Right) {
-                            player.closeInventory();
-                            plugin.getCrossServerManager().teleportToRemoteEntry(player, target, true);
-                            return;
-                        }
-                        if (type == GUIClickType.RightShift) {
-                            Runnable backToBatch = () -> openBrowserInternal(
-                                    player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                    archivedHolderOnly, true, true, pi.getCurrentPage());
-                            openManageGuiWithBack(player, target, true, backToBatch);
-                            return;
-                        }
-                        if (!target.isLocal()) {
-                            return;
-                        }
-                        if (selectedKeys.contains(resKey)) {
-                            selectedKeys.remove(resKey);
-                        } else {
-                            selectedKeys.add(resKey);
-                        }
-                        openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                archivedHolderOnly, true, resadmin, pi.getCurrentPage());
-                    }
-                };
-                btn.hideItemFlags();
-                gui.addButton(btn);
-                continue;
-            }
-
-            ItemStack item = buildEntryItem(player, target, effectiveResAdmin);
-            CMIGuiButton btn = new CMIGuiButton(slot++, item) {
-                @Override
-                public void click(GUIClickType type) {
-                    boolean canManage = effectiveResAdmin || target.isOwner(player.getUniqueId());
-                    if (type == GUIClickType.MiddleMouse && adminCapable && target.isLocal()) {
-                        Set<String> sel = getOrCreateBatchSelection(player.getUniqueId());
-                        String rk = target.getResName().toLowerCase(Locale.ROOT);
-                        if (sel.contains(rk))
-                            sel.remove(rk);
-                        else
-                            sel.add(rk);
-                        openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                archivedHolderOnly, true, resadmin, pi.getCurrentPage());
-                        return;
-                    }
-                    if (type == GUIClickType.Left) {
-                        player.closeInventory();
-                        plugin.getCrossServerManager().teleportToRemoteEntry(player, target, effectiveResAdmin);
-                        return;
-                    }
-                    if (type == GUIClickType.LeftShift) {
-                        if (!plugin.getConfigManager().isResidenceGuiAllowPin())
-                            return;
-                        boolean nowPinned = plugin.getGuiMetaManager().togglePin(player.getUniqueId(), target.getServerName(), target.getResName());
-                        if (nowPinned)
-                            lm.Gui_Msg_Pinned.sendMessage(player, target.getDisplayName());
-                        else
-                            lm.Gui_Msg_Unpinned.sendMessage(player, target.getDisplayName());
-                        openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                archivedHolderOnly, false, resadmin, pi.getCurrentPage());
-                        return;
-                    }
-                    if (type == GUIClickType.Right && canManage) {
-                        Runnable backToBrowser = () -> openBrowserInternal(
-                                player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                archivedHolderOnly, false, resadmin, pi.getCurrentPage());
-                        openManageGuiWithBack(player, target, effectiveResAdmin, backToBrowser);
-                        return;
-                    }
-                    if (type == GUIClickType.Right || type == GUIClickType.RightShift || type == GUIClickType.MiddleMouse) {
-                        if (!plugin.getConfigManager().isResidenceGuiAllowLike())
-                            return;
-                        boolean nowLiked = plugin.getGuiMetaManager().toggleLike(player.getUniqueId(), target.getServerName(), target.getResName());
-                        if (nowLiked)
-                            lm.Gui_Msg_Liked.sendMessage(player, target.getDisplayName());
-                        else
-                            lm.Gui_Msg_Unliked.sendMessage(player, target.getDisplayName());
-                        openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                archivedHolderOnly, false, resadmin, pi.getCurrentPage());
-                    }
-                }
-            };
-            btn.hideItemFlags();
-            gui.addButton(btn);
+        // Slot 4: TP-Only Toggle (for ALL public list)
+        String tpStateStr = effectiveTpOnly ? lm.Gui_Button_TpOnly_On.getMessage() : lm.Gui_Button_TpOnly_Off.getMessage();
+        ItemStack tpToggleItem = buildControlItem(
+                CMIMaterial.ENDER_PEARL,
+                lm.Gui_Button_TpOnly_Name.getMessage(tpStateStr),
+                lm.Gui_Button_TpOnly_Lore.getMessageList());
+        if (effectiveTpOnly) {
+            applyGlow(tpToggleItem);
         }
-
-        // Bottom control bar (slots 45..53; slots 45, 49, 53 are pagination)
-        String currentFilterText = (ownerFilter != null || archivedHolderOnly) && ownerFilterName != null
-                ? ownerFilterName
-                : filterLabel(filter);
-
-        // Slot 46: Filter mode
-        gui.addButton(new CMIGuiButton(46, buildControlItem(
-                CMIMaterial.HOPPER,
-                lm.Gui_Button_Filter_Name.getMessage(currentFilterText),
-                lm.Gui_Button_Filter_Lore.getMessageList())) {
+        gui.addButton(new CMIGuiButton(4, tpToggleItem) {
             @Override
             public void click(GUIClickType type) {
-                FilterMode nextFilter = (ownerFilter != null || archivedHolderOnly) ? FilterMode.ALL : filter.next();
-                openBrowserInternal(player, nextFilter, sort, serverFilter, null, null, false, effectiveBatch, resadmin, 1);
+                boolean nextTpOnly = !tpOnly;
+                if (plugin.getGuiMetaManager() != null) {
+                    plugin.getGuiMetaManager().updateBrowserPrefs(player.getUniqueId(), nextTpOnly, sort);
+                }
+                openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                        archivedHolderOnly, effectiveBatch, nextTpOnly, cleanQuery, effectiveSubzoneShared, resadmin, 1);
             }
         });
 
-        // Slot 48: Sort mode
-        gui.addButton(new CMIGuiButton(48, buildControlItem(
+        // Slot 5: Keyword Search
+        List<String> searchLore = new ArrayList<>();
+        if (cleanQuery != null) {
+            searchLore.add(lm.Gui_Button_Search_Current.getMessage(cleanQuery));
+        }
+        searchLore.addAll(lm.Gui_Button_Search_Lore.getMessageList());
+        ItemStack searchItem = buildControlItem(
+                CMIMaterial.COMPASS,
+                lm.Gui_Button_Search_Name.getMessage(),
+                searchLore);
+        if (cleanQuery != null) {
+            applyGlow(searchItem);
+        }
+        gui.addButton(new CMIGuiButton(5, searchItem) {
+            @Override
+            public void click(GUIClickType type) {
+                if (type == GUIClickType.Right || type == GUIClickType.RightShift) {
+                    openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                            archivedHolderOnly, effectiveBatch, tpOnly, null, effectiveSubzoneShared, resadmin, 1);
+                    return;
+                }
+                player.closeInventory();
+                pendingEdits.put(player.getUniqueId(), new PendingEdit(
+                        plugin.getStorageServerName(), "", EditField.BROWSER_SEARCH, resadmin, null,
+                        query -> {
+                            String q = (query == null || query.trim().isEmpty()
+                                    || "clear".equalsIgnoreCase(query.trim()) || "清除".equals(query.trim()))
+                                    ? null : query.trim();
+                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, effectiveBatch, tpOnly, q, effectiveSubzoneShared, resadmin, 1);
+                        }));
+                lm.Gui_Msg_BrowserSearchPrompt.sendMessage(player);
+            }
+        });
+
+        // Slot 6: Sort mode
+        gui.addButton(new CMIGuiButton(6, buildControlItem(
                 CMIMaterial.COMPARATOR,
                 lm.Gui_Button_Sort_Name.getMessage(sortLabel(sort)),
                 lm.Gui_Button_Sort_Lore.getMessageList())) {
             @Override
             public void click(GUIClickType type) {
-                openBrowserInternal(player, filter, sort.next(), serverFilter, ownerFilter, ownerFilterName,
-                        archivedHolderOnly, effectiveBatch, resadmin, 1);
+                SortMode nextSort = sort.next();
+                if (plugin.getGuiMetaManager() != null) {
+                    plugin.getGuiMetaManager().updateBrowserPrefs(player.getUniqueId(), tpOnly, nextSort);
+                }
+                openBrowserInternal(player, filter, nextSort, serverFilter, ownerFilter, ownerFilterName,
+                        archivedHolderOnly, effectiveBatch, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, 1);
             }
         });
 
+        // Slot 7: Server filter (when cross-server is active)
+        CrossServerManager csm = plugin.getCrossServerManager();
+        if (csm != null && csm.isEnabled() && plugin.getConfigManager().isResidenceGuiShowCrossServer()) {
+            List<String> servers = new ArrayList<>(csm.getAvailableServers());
+            String currentLabel = serverFilter == null ? lm.Gui_Server_All.getMessage() : displayServerName(serverFilter);
+            List<String> serverLabels = new ArrayList<>(servers.size());
+            for (String srv : servers) {
+                serverLabels.add(displayServerName(srv) + "&7");
+            }
+            gui.addButton(new CMIGuiButton(7, buildControlItem(
+                    CMIMaterial.ENDER_EYE,
+                    lm.Gui_Button_Server_Name.getMessage(currentLabel),
+                    Arrays.asList(
+                            lm.Gui_Button_Server_Lore1.getMessage(),
+                            lm.Gui_Button_Server_Lore2.getMessage(String.join(", ", serverLabels))))) {
+                @Override
+                public void click(GUIClickType type) {
+                    String nextSrv = nextServerFilter(serverFilter, servers);
+                    openBrowserInternal(player, filter, sort, nextSrv, ownerFilter, ownerFilterName,
+                            archivedHolderOnly, effectiveBatch, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, 1);
+                }
+            });
+        }
+
+        // Slot 8: Refresh (Right-click for Admins: Toggle Batch Flag Mode)
+        List<String> refreshLore = new ArrayList<>();
+        refreshLore.add(lm.Gui_Button_Refresh_Lore.getMessage());
+        if (adminCapable) {
+            refreshLore.add(lm.Gui_Button_Refresh_AdminHint.getMessage());
+        }
+        gui.addButton(new CMIGuiButton(8, buildControlItem(
+                CMIMaterial.SUNFLOWER,
+                lm.Gui_Button_Refresh_Name.getMessage(),
+                refreshLore)) {
+            @Override
+            public void click(GUIClickType type) {
+                if (adminCapable && (type == GUIClickType.Right || type == GUIClickType.RightShift)) {
+                    openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                            archivedHolderOnly, !effectiveBatch, tpOnly, cleanQuery, false, resadmin, pi.getCurrentPage());
+                    return;
+                }
+                if (csm != null) {
+                    csm.refreshAsyncThen(() -> player.getScheduler().run(plugin, t -> {
+                        if (player.isOnline()) {
+                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, effectiveBatch, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, pi.getCurrentPage());
+                        }
+                    }, null));
+                } else {
+                    openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                            archivedHolderOnly, effectiveBatch, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, pi.getCurrentPage());
+                }
+            }
+        });
+
+        // Rows 2..5 (Slots 9..44): Residence cards (36 per page)
+        if (displayItems.isEmpty()) {
+            gui.addButton(new CMIGuiButton(22, buildControlItem(
+                    CMIMaterial.BARRIER,
+                    lm.Gui_Browser_EmptyName.getMessage(),
+                    lm.Gui_Browser_EmptyLore.getMessageList())));
+        } else {
+            int slot = 9;
+            for (Object itemObj : displayItems) {
+                if (pi.isContinue())
+                    continue;
+                if (pi.isBreak())
+                    break;
+
+                if (itemObj == SUBZONE_FOLDER_TOKEN) {
+                    ItemStack folderItem = buildControlItem(
+                            CMIMaterial.CHEST,
+                            lm.Gui_Shared_SubzoneFolder_Name.getMessage(sharedSubzones.size()),
+                            lm.Gui_Shared_SubzoneFolder_Lore.getMessageList());
+                    applyGlow(folderItem);
+                    gui.addButton(new CMIGuiButton(slot++, folderItem) {
+                        @Override
+                        public void click(GUIClickType type) {
+                            openBrowserInternal(player, FilterMode.SHARED, sort, serverFilter, null, null,
+                                    false, false, tpOnly, cleanQuery, true, resadmin, 1);
+                        }
+                    });
+                    continue;
+                }
+
+                if (itemObj == BACK_TO_MAIN_SHARED_TOKEN) {
+                    gui.addButton(new CMIGuiButton(slot++, buildControlItem(
+                            CMIMaterial.ARROW,
+                            lm.Gui_Shared_BackMain_Name.getMessage(),
+                            lm.Gui_Shared_BackMain_Lore.getMessageList())) {
+                        @Override
+                        public void click(GUIClickType type) {
+                            openBrowserInternal(player, FilterMode.SHARED, sort, serverFilter, null, null,
+                                    false, false, tpOnly, cleanQuery, false, resadmin, 1);
+                        }
+                    });
+                    continue;
+                }
+
+                final RemoteResidenceEntry target = (RemoteResidenceEntry) itemObj;
+                if (effectiveBatch) {
+                    String resKey = target.getResName().toLowerCase(Locale.ROOT);
+                    boolean isSelected = target.isLocal() && selectedKeys.contains(resKey);
+                    ItemStack batchItem = buildBatchEntryItem(player, target, isSelected);
+                    CMIGuiButton btn = new CMIGuiButton(slot++, batchItem) {
+                        @Override
+                        public void click(GUIClickType type) {
+                            if (type == GUIClickType.Right) {
+                                player.closeInventory();
+                                plugin.getCrossServerManager().teleportToRemoteEntry(player, target, true);
+                                return;
+                            }
+                            if (type == GUIClickType.RightShift) {
+                                Runnable backToBatch = () -> openBrowserInternal(
+                                        player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                        archivedHolderOnly, true, false, cleanQuery, true, pi.getCurrentPage());
+                                openManageGuiWithBack(player, target, true, backToBatch);
+                                return;
+                            }
+                            if (!target.isLocal()) {
+                                return;
+                            }
+                            if (selectedKeys.contains(resKey)) {
+                                selectedKeys.remove(resKey);
+                            } else {
+                                selectedKeys.add(resKey);
+                            }
+                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, true, false, cleanQuery, resadmin, pi.getCurrentPage());
+                        }
+                    };
+                    btn.hideItemFlags();
+                    gui.addButton(btn);
+                    continue;
+                }
+
+                ItemStack item = buildEntryItem(player, target, effectiveResAdmin);
+                CMIGuiButton btn = new CMIGuiButton(slot++, item) {
+                    @Override
+                    public void click(GUIClickType type) {
+                        boolean canManage = effectiveResAdmin || target.isOwner(player.getUniqueId());
+                        if (type == GUIClickType.MiddleMouse && adminCapable && target.isLocal()) {
+                            Set<String> sel = getOrCreateBatchSelection(player.getUniqueId());
+                            String rk = target.getResName().toLowerCase(Locale.ROOT);
+                            if (sel.contains(rk))
+                                sel.remove(rk);
+                            else
+                                sel.add(rk);
+                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, true, false, cleanQuery, resadmin, pi.getCurrentPage());
+                            return;
+                        }
+                        if (type == GUIClickType.Left) {
+                            player.closeInventory();
+                            plugin.getCrossServerManager().teleportToRemoteEntry(player, target, effectiveResAdmin);
+                            return;
+                        }
+                        if (type == GUIClickType.LeftShift) {
+                            if (!plugin.getConfigManager().isResidenceGuiAllowPin())
+                                return;
+                            boolean nowPinned = plugin.getGuiMetaManager().togglePin(player.getUniqueId(), target.getServerName(), target.getResName());
+                            if (nowPinned)
+                                lm.Gui_Msg_Pinned.sendMessage(player, target.getDisplayName());
+                            else
+                                lm.Gui_Msg_Unpinned.sendMessage(player, target.getDisplayName());
+                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, false, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, pi.getCurrentPage());
+                            return;
+                        }
+                        if (type == GUIClickType.Right && canManage) {
+                            Runnable backToBrowser = () -> openBrowserInternal(
+                                    player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, false, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, pi.getCurrentPage());
+                            openManageGuiWithBack(player, target, effectiveResAdmin, backToBrowser);
+                            return;
+                        }
+                        if (type == GUIClickType.Right || type == GUIClickType.RightShift || type == GUIClickType.MiddleMouse) {
+                            if (!plugin.getConfigManager().isResidenceGuiAllowLike())
+                                return;
+                            boolean nowLiked = plugin.getGuiMetaManager().toggleLike(player.getUniqueId(), target.getServerName(), target.getResName());
+                            if (nowLiked)
+                                lm.Gui_Msg_Liked.sendMessage(player, target.getDisplayName());
+                            else
+                                lm.Gui_Msg_Unliked.sendMessage(player, target.getDisplayName());
+                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
+                                    archivedHolderOnly, false, tpOnly, cleanQuery, effectiveSubzoneShared, resadmin, pi.getCurrentPage());
+                        }
+                    }
+                };
+                btn.hideItemFlags();
+                gui.addButton(btn);
+            }
+        }
+
+        // Row 6 (Slots 45..53; slots 45, 49, 53 are pagination)
         if (effectiveBatch) {
             // Slot 47: Selection Controls (Select page / Select all filtered / Clear)
             gui.addButton(new CMIGuiButton(47, buildControlItem(
@@ -349,7 +567,7 @@ public class ResidenceListGui implements Listener {
                         }
                     }
                     openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, true, resadmin, pi.getCurrentPage());
+                            archivedHolderOnly, true, false, cleanQuery, resadmin, pi.getCurrentPage());
                 }
             });
 
@@ -370,7 +588,7 @@ public class ResidenceListGui implements Listener {
                     }
                     applyBatchFlagOnMain(player, selectedKeys, Flags.hidden.toString(), targetState);
                     openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, true, resadmin, pi.getCurrentPage());
+                            archivedHolderOnly, true, false, cleanQuery, resadmin, pi.getCurrentPage());
                 }
             });
 
@@ -385,9 +603,9 @@ public class ResidenceListGui implements Listener {
                         lm.Gui_Batch_Msg_NoneSelected.sendMessage(player);
                         return;
                     }
-                    openBatchFlagPickerGui(player, 1, () -> openBrowserInternal(
+                    openBatchFlagPickerGui(player, FlagCategory.CORE, 1, () -> openBrowserInternal(
                             player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, true, resadmin, pi.getCurrentPage()));
+                            archivedHolderOnly, true, false, cleanQuery, resadmin, pi.getCurrentPage()));
                 }
             });
 
@@ -399,7 +617,7 @@ public class ResidenceListGui implements Listener {
                 @Override
                 public void click(GUIClickType type) {
                     openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, false, resadmin, pi.getCurrentPage());
+                            archivedHolderOnly, false, tpOnly, cleanQuery, resadmin, pi.getCurrentPage());
                 }
             });
 
@@ -409,33 +627,9 @@ public class ResidenceListGui implements Listener {
             return;
         }
 
-        // Slot 47: Server filter (when cross-server is active)
-        CrossServerManager csm = plugin.getCrossServerManager();
-        if (csm != null && csm.isEnabled() && plugin.getConfigManager().isResidenceGuiShowCrossServer()) {
-            List<String> servers = new ArrayList<>(csm.getAvailableServers());
-            String currentLabel = serverFilter == null ? lm.Gui_Server_All.getMessage() : displayServerName(serverFilter);
-            List<String> serverLabels = new ArrayList<>(servers.size());
-            for (String srv : servers) {
-                serverLabels.add(displayServerName(srv) + "&7");
-            }
-            gui.addButton(new CMIGuiButton(47, buildControlItem(
-                    CMIMaterial.ENDER_EYE,
-                    lm.Gui_Button_Server_Name.getMessage(currentLabel),
-                    Arrays.asList(
-                            lm.Gui_Button_Server_Lore1.getMessage(),
-                            lm.Gui_Button_Server_Lore2.getMessage(String.join(", ", serverLabels))))) {
-                @Override
-                public void click(GUIClickType type) {
-                    String nextSrv = nextServerFilter(serverFilter, servers);
-                    openBrowserInternal(player, filter, sort, nextSrv, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, false, resadmin, 1);
-                }
-            });
-        }
-
-        // Slot 50: Open Auction GUI
+        // Slot 48: Open Auction GUI
         if (plugin.getAuctionManager() != null && plugin.getAuctionManager().isEnabled()) {
-            gui.addButton(new CMIGuiButton(50, buildControlItem(
+            gui.addButton(new CMIGuiButton(48, buildControlItem(
                     CMIMaterial.GOLD_BLOCK,
                     lm.Gui_Auction_Btn_OpenName.getMessage(),
                     lm.Gui_Auction_Btn_OpenLore.getMessageList())) {
@@ -446,40 +640,9 @@ public class ResidenceListGui implements Listener {
             });
         }
 
-        // Slot 51: Refresh (Right-click for Admins: Enter Batch Flag Mode)
-        List<String> refreshLore = new ArrayList<>();
-        refreshLore.add(lm.Gui_Button_Refresh_Lore.getMessage());
-        if (adminCapable) {
-            refreshLore.add(lm.Gui_Button_Refresh_AdminHint.getMessage());
-        }
-        gui.addButton(new CMIGuiButton(51, buildControlItem(
-                CMIMaterial.SUNFLOWER,
-                lm.Gui_Button_Refresh_Name.getMessage(),
-                refreshLore)) {
-            @Override
-            public void click(GUIClickType type) {
-                if (adminCapable && (type == GUIClickType.Right || type == GUIClickType.RightShift)) {
-                    openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, true, resadmin, pi.getCurrentPage());
-                    return;
-                }
-                if (csm != null) {
-                    csm.refreshAsyncThen(() -> {
-                        if (player.isOnline()) {
-                            openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                                    archivedHolderOnly, false, resadmin, pi.getCurrentPage());
-                        }
-                    });
-                } else {
-                    openBrowserInternal(player, filter, sort, serverFilter, ownerFilter, ownerFilterName,
-                            archivedHolderOnly, false, resadmin, pi.getCurrentPage());
-                }
-            }
-        });
-
-        // Slot 52: Open Market GUI (when economy is enabled)
+        // Slot 50: Open Market GUI (when economy is enabled)
         if (plugin.getConfigManager().enableEconomy()) {
-            gui.addButton(new CMIGuiButton(52, buildControlItem(
+            gui.addButton(new CMIGuiButton(50, buildControlItem(
                     CMIMaterial.EMERALD,
                     "&a領地市場",
                     Arrays.asList(
@@ -495,6 +658,31 @@ public class ResidenceListGui implements Listener {
         gui.addPagination(pi);
         gui.fillEmptyButtons();
         gui.open();
+    }
+
+    private static void addBrowserFilterTab(CMIGui gui, int slot, CMIMaterial icon, String label, boolean selected, Runnable onClick) {
+        List<String> lore = Collections.singletonList(selected ? lm.Gui_Browser_Tab_Selected.getMessage() : lm.Gui_Browser_Tab_Click.getMessage());
+        ItemStack stack = buildControlItem(icon, (selected ? "&a▶ " : "&e") + label, lore);
+        if (selected) {
+            applyGlow(stack);
+        }
+        gui.addButton(new CMIGuiButton(slot, stack) {
+            @Override
+            public void click(GUIClickType type) {
+                onClick.run();
+            }
+        });
+    }
+
+    private static void applyGlow(ItemStack stack) {
+        if (stack == null || CMIEnchantEnum.LUCK_OF_THE_SEA.getEnchantment() == null)
+            return;
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.addEnchant(CMIEnchantEnum.LUCK_OF_THE_SEA.getEnchantment(), 1, true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            stack.setItemMeta(meta);
+        }
     }
 
     public void openManageGui(Player player, RemoteResidenceEntry entry, FilterMode backFilter, SortMode backSort, String backServer, boolean resadmin, int backPage) {
@@ -713,7 +901,7 @@ public class ResidenceListGui implements Listener {
                         player.closeInventory();
                         return;
                     }
-                    plugin.getFlagUtilManager().openSetFlagGui(player, current, resadmin, 1);
+                    plugin.getFlagUtilManager().openSetFlagGui(player, current, resadmin, FlagCategory.CORE, null, 1, reopenManage);
                 }
             });
 
@@ -1020,6 +1208,10 @@ public class ResidenceListGui implements Listener {
     }
 
     public void openMembersGui(Player player, ClaimedResidence targetRes, boolean showOnlinePlayers, boolean resadmin, int page, Runnable backAction) {
+        openMembersGui(player, targetRes, showOnlinePlayers, MemberFilterMode.ALL, resadmin, page, backAction);
+    }
+
+    public void openMembersGui(Player player, ClaimedResidence targetRes, boolean showOnlinePlayers, MemberFilterMode memberFilter, boolean resadmin, int page, Runnable backAction) {
         if (player == null || !player.isOnline() || targetRes == null)
             return;
         ClaimedResidence liveRes = plugin.getResidenceManager().getByName(targetRes.getName());
@@ -1037,34 +1229,85 @@ public class ResidenceListGui implements Listener {
             return;
         }
 
+        MemberFilterMode activeFilter = memberFilter == null ? MemberFilterMode.ALL : memberFilter;
+        Map<String, Boolean> resFlags = liveRes.getPermissions().getFlags();
+
         List<Entry<UUID, Map<String, Boolean>>> members = new ArrayList<>();
         for (Entry<UUID, Map<String, Boolean>> e : liveRes.getPermissions().getPlayerFlags().entrySet()) {
             if (e.getKey() == null || e.getValue() == null || e.getValue().isEmpty())
+                continue;
+            boolean blocked = SharedAccessPolicy.isBlockedMember(e.getValue());
+            if (activeFilter == MemberFilterMode.TRUSTED && blocked)
+                continue;
+            if (activeFilter == MemberFilterMode.BLOCKED && !blocked)
                 continue;
             members.add(e);
         }
         members.sort(Comparator.comparing(e -> resolveDisplayPlayerName(e.getKey()), String.CASE_INSENSITIVE_ORDER));
 
-        int maxPages = Math.max(1, (members.size() + 44) / 45);
+        int maxPages = Math.max(1, (members.size() + 35) / 36);
         int safePage = Math.max(1, Math.min(page, maxPages));
-        PageInfo pi = new PageInfo(45, members.size(), safePage);
+        PageInfo pi = new PageInfo(36, members.size(), safePage);
 
         CMIGui gui = new CMIGui(player) {
             @Override
             public void pageChange(int newPage) {
-                openMembersGui(player, liveRes, false, resadmin, newPage, backAction);
+                openMembersGui(player, liveRes, false, activeFilter, resadmin, newPage, backAction);
             }
         };
         gui.setTitle(lm.Gui_Members_Title.getMessage(liveRes.getName(), pi.getCurrentPage(), Math.max(1, pi.getTotalPages())));
         gui.setInvSize(GUIRows.r6);
 
+        // Row 1: Member Role Filter Tabs + Add Member / Online Picker / Refresh
+        addBrowserFilterTab(gui, 0, CMIMaterial.PLAYER_HEAD, lm.Gui_Members_Filter_All.getMessage(),
+                activeFilter == MemberFilterMode.ALL, () -> openMembersGui(player, liveRes, false, MemberFilterMode.ALL, resadmin, 1, backAction));
+        addBrowserFilterTab(gui, 1, CMIMaterial.EMERALD, lm.Gui_Members_Filter_Trusted.getMessage(),
+                activeFilter == MemberFilterMode.TRUSTED, () -> openMembersGui(player, liveRes, false, MemberFilterMode.TRUSTED, resadmin, 1, backAction));
+        addBrowserFilterTab(gui, 2, CMIMaterial.BARRIER, lm.Gui_Members_Filter_Blocked.getMessage(),
+                activeFilter == MemberFilterMode.BLOCKED, () -> openMembersGui(player, liveRes, false, MemberFilterMode.BLOCKED, resadmin, 1, backAction));
+
+        gui.addButton(new CMIGuiButton(6, buildControlItem(
+                CMIMaterial.WRITABLE_BOOK,
+                lm.Gui_Members_AddChatName.getMessage(),
+                lm.Gui_Members_AddChatLore.getMessageList())) {
+            @Override
+            public void click(GUIClickType type) {
+                player.closeInventory();
+                pendingEdits.put(player.getUniqueId(), new PendingEdit(
+                        plugin.getStorageServerName(), liveRes.getName(), EditField.ADD_MEMBER, resadmin,
+                        () -> openMembersGui(player, liveRes, false, activeFilter, resadmin, 1, backAction)));
+                lm.Gui_Msg_AddMemberPrompt.sendMessage(player, liveRes.getName());
+            }
+        });
+
+        gui.addButton(new CMIGuiButton(7, buildControlItem(
+                CMIMaterial.COMPASS,
+                lm.Gui_Members_OnlineBtnName.getMessage(),
+                lm.Gui_Members_OnlineBtnLore.getMessageList())) {
+            @Override
+            public void click(GUIClickType type) {
+                openMembersGui(player, liveRes, true, activeFilter, resadmin, 1, backAction);
+            }
+        });
+
+        gui.addButton(new CMIGuiButton(8, buildControlItem(
+                CMIMaterial.SUNFLOWER,
+                lm.Gui_Button_Refresh_Name.getMessage(),
+                lm.Gui_Button_Refresh_Lore.getMessage())) {
+            @Override
+            public void click(GUIClickType type) {
+                openMembersGui(player, liveRes, false, activeFilter, resadmin, pi.getCurrentPage(), backAction);
+            }
+        });
+
+        // Rows 2..5 (Slots 9..44): Member Cards
         if (members.isEmpty()) {
             gui.addButton(new CMIGuiButton(22, buildControlItem(
                     CMIMaterial.PAPER,
                     lm.Gui_Members_EmptyName.getMessage(),
                     lm.Gui_Members_EmptyLore.getMessageList())));
         } else {
-            int slot = 0;
+            int slot = 9;
             for (Entry<UUID, Map<String, Boolean>> member : members) {
                 if (pi.isContinue())
                     continue;
@@ -1073,18 +1316,31 @@ public class ResidenceListGui implements Listener {
 
                 final UUID memberUuid = member.getKey();
                 final String memberName = resolveDisplayPlayerName(memberUuid);
+                MemberRole role = SharedAccessPolicy.classifyMemberRole(resFlags, member.getValue());
+                int posCount = 0;
+                int negCount = 0;
+                for (Boolean v : member.getValue().values()) {
+                    if (Boolean.TRUE.equals(v))
+                        posCount++;
+                    else if (Boolean.FALSE.equals(v))
+                        negCount++;
+                }
+
                 String flagsSummary = liveRes.getPermissions().listPlayerFlags(memberUuid);
-                if (flagsSummary.length() > 80) {
-                    flagsSummary = flagsSummary.substring(0, 77) + "...";
+                if (flagsSummary.length() > 75) {
+                    flagsSummary = flagsSummary.substring(0, 72) + "...";
                 }
 
                 List<String> lore = new ArrayList<>();
+                lore.add(lm.Gui_Members_RoleLine.getMessage(memberRoleLabel(role)));
+                lore.add(lm.Gui_Members_FlagCounts.getMessage(posCount, negCount));
                 lore.add(lm.Gui_Members_FlagsLabel.getMessage(flagsSummary));
                 lore.add("");
-                lore.add(lm.Gui_Members_ClickEdit.getMessage());
+                lore.add(lm.Gui_Members_ClickManage.getMessage());
+                lore.add(lm.Gui_Members_ClickDirectPset.getMessage());
                 lore.add(lm.Gui_Members_ClickRemoveAll.getMessage());
 
-                CMIGuiButton btn = new CMIGuiButton(slot++, buildPlayerHeadItem(memberUuid, "&e" + memberName, lore)) {
+                CMIGuiButton btn = new CMIGuiButton(slot++, buildPlayerHeadItem(memberUuid, "&e" + memberName + " " + memberRoleLabel(role), lore)) {
                     @Override
                     public void click(GUIClickType type) {
                         ClaimedResidence current = plugin.getResidenceManager().getByName(liveRes.getName());
@@ -1098,12 +1354,17 @@ public class ResidenceListGui implements Listener {
                             player.closeInventory();
                             return;
                         }
+                        Runnable reopenMembers = () -> openMembersGui(player, current, false, activeFilter, resadmin, pi.getCurrentPage(), backAction);
                         if (type == GUIClickType.RightShift) {
                             current.getPermissions().removeAllPlayerFlags(player, memberUuid, resadmin);
-                            openMembersGui(player, current, false, resadmin, pi.getCurrentPage(), backAction);
+                            reopenMembers.run();
                             return;
                         }
-                        plugin.getFlagUtilManager().openPsetFlagGui(player, memberUuid, current, resadmin, 1);
+                        if (type == GUIClickType.LeftShift) {
+                            plugin.getFlagUtilManager().openPsetFlagGui(player, memberUuid, current, resadmin, FlagCategory.CORE, null, 1, reopenMembers);
+                            return;
+                        }
+                        openMemberDetailGui(player, current, memberUuid, resadmin, reopenMembers);
                     }
                 };
                 btn.hideItemFlags();
@@ -1111,7 +1372,7 @@ public class ResidenceListGui implements Listener {
             }
         }
 
-        // Slot 46: Back
+        // Row 6: Slot 46 Back
         gui.addButton(new CMIGuiButton(46, buildControlItem(
                 CMIMaterial.ARROW,
                 lm.Gui_Button_BackManage_Name.getMessage())) {
@@ -1124,44 +1385,249 @@ public class ResidenceListGui implements Listener {
             }
         });
 
-        // Slot 47: Add Member via Chat Input
-        gui.addButton(new CMIGuiButton(47, buildControlItem(
-                CMIMaterial.EMERALD,
-                lm.Gui_Members_AddChatName.getMessage(),
-                lm.Gui_Members_AddChatLore.getMessageList())) {
+        gui.addPagination(pi);
+        gui.fillEmptyButtons();
+        gui.open();
+    }
+
+    /**
+     * 成員角色模板與詳細設定畫面（一鍵套用信任好友／訪客／協管／貼鄰／黑名單，或進入分類 pset 與複製他人權限）。
+     */
+    public void openMemberDetailGui(Player player, ClaimedResidence targetRes, UUID memberUuid, boolean resadmin, Runnable backAction) {
+        if (player == null || !player.isOnline() || targetRes == null || memberUuid == null)
+            return;
+        ClaimedResidence liveRes = plugin.getResidenceManager().getByName(targetRes.getName());
+        if (liveRes == null) {
+            lm.Invalid_Residence.sendMessage(player);
+            return;
+        }
+        if (!resadmin && !liveRes.isOwner(player) && !liveRes.getPermissions().playerHas(player, Flags.admin, false)) {
+            lm.General_NoPermission.sendMessage(player);
+            return;
+        }
+
+        String memberName = resolveDisplayPlayerName(memberUuid);
+        Map<String, Boolean> memberFlags = liveRes.getPermissions().getPlayerFlags(memberUuid);
+        MemberRole role = SharedAccessPolicy.classifyMemberRole(liveRes.getPermissions().getFlags(), memberFlags);
+        String flagsSummary = liveRes.getPermissions().listPlayerFlags(memberUuid);
+        if (flagsSummary.length() > 80) {
+            flagsSummary = flagsSummary.substring(0, 77) + "...";
+        }
+
+        CMIGui gui = new CMIGui(player);
+        gui.setTitle(lm.Gui_Members_Detail_Title.getMessage(memberName, liveRes.getName()));
+        gui.setInvSize(GUIRows.r3);
+
+        Runnable reopenDetail = () -> openMemberDetailGui(player, liveRes, memberUuid, resadmin, backAction);
+
+        // Slot 4: Member Head Summary
+        List<String> headLore = Arrays.asList(
+                lm.Gui_Members_RoleLine.getMessage(memberRoleLabel(role)),
+                lm.Gui_Members_FlagsLabel.getMessage(flagsSummary));
+        gui.addButton(new CMIGuiButton(4, buildPlayerHeadItem(memberUuid, "&e" + memberName, headLore)));
+
+        // Slots 10..14: 5 Role Templates
+        addMemberPresetButton(gui, 10, CMIMaterial.EMERALD, lm.Gui_Members_Preset_TrustedName, lm.Gui_Members_Preset_TrustedLore,
+                player, liveRes, memberUuid, "trusted", resadmin, reopenDetail);
+        addMemberPresetButton(gui, 11, CMIMaterial.ENDER_EYE, lm.Gui_Members_Preset_VisitorName, lm.Gui_Members_Preset_VisitorLore,
+                player, liveRes, memberUuid, "visitor", resadmin, reopenDetail);
+        addMemberPresetButton(gui, 12, CMIMaterial.GOLDEN_HELMET, lm.Gui_Members_Preset_AdminName, lm.Gui_Members_Preset_AdminLore,
+                player, liveRes, memberUuid, "admin", resadmin, reopenDetail);
+        addMemberPresetButton(gui, 13, CMIMaterial.OAK_FENCE_GATE, lm.Gui_Members_Preset_NeighborName, lm.Gui_Members_Preset_NeighborLore,
+                player, liveRes, memberUuid, "neighbor", resadmin, reopenDetail);
+        addMemberPresetButton(gui, 14, CMIMaterial.BARRIER, lm.Gui_Members_Preset_BlockedName, lm.Gui_Members_Preset_BlockedLore,
+                player, liveRes, memberUuid, "blocked", resadmin, reopenDetail);
+
+        // Slot 15: Fine-Tune Individual Flags (/res pset upgraded GUI)
+        gui.addButton(new CMIGuiButton(15, buildControlItem(
+                CMIMaterial.COMPARATOR,
+                lm.Gui_Members_Detail_FineTuneName.getMessage(),
+                lm.Gui_Members_Detail_FineTuneLore.getMessageList())) {
             @Override
             public void click(GUIClickType type) {
-                player.closeInventory();
-                pendingEdits.put(player.getUniqueId(), new PendingEdit(plugin.getStorageServerName(), liveRes.getName(), EditField.ADD_MEMBER, resadmin));
-                lm.Gui_Msg_AddMemberPrompt.sendMessage(player, liveRes.getName());
+                ClaimedResidence current = plugin.getResidenceManager().getByName(liveRes.getName());
+                if (current == null) {
+                    lm.Invalid_Residence.sendMessage(player);
+                    player.closeInventory();
+                    return;
+                }
+                plugin.getFlagUtilManager().openPsetFlagGui(player, memberUuid, current, resadmin, FlagCategory.CORE, null, 1, reopenDetail);
             }
         });
 
-        // Slot 48: Pick Online Player
-        gui.addButton(new CMIGuiButton(48, buildControlItem(
-                CMIMaterial.COMPASS,
-                lm.Gui_Members_OnlineBtnName.getMessage(),
-                lm.Gui_Members_OnlineBtnLore.getMessageList())) {
+        // Slot 16: Mirror / Copy Flags from Another Member
+        gui.addButton(new CMIGuiButton(16, buildControlItem(
+                CMIMaterial.BOOK,
+                lm.Gui_Members_Detail_MirrorName.getMessage(),
+                lm.Gui_Members_Detail_MirrorLore.getMessageList())) {
             @Override
             public void click(GUIClickType type) {
-                openMembersGui(player, liveRes, true, resadmin, 1, backAction);
+                openMemberMirrorGui(player, liveRes, memberUuid, resadmin, 1, reopenDetail);
             }
         });
 
-        // Slot 51: Refresh
-        gui.addButton(new CMIGuiButton(51, buildControlItem(
-                CMIMaterial.SUNFLOWER,
-                lm.Gui_Button_Refresh_Name.getMessage(),
-                lm.Gui_Button_Refresh_Lore.getMessage())) {
+        // Slot 20: Clear All Personal Flags
+        addMemberPresetButton(gui, 20, CMIMaterial.MILK_BUCKET, lm.Gui_Members_Preset_ClearName, lm.Gui_Members_Preset_ClearLore,
+                player, liveRes, memberUuid, "clear", resadmin, reopenDetail);
+
+        // Slot 22: Back
+        gui.addButton(new CMIGuiButton(22, buildControlItem(
+                CMIMaterial.ARROW,
+                lm.Gui_Button_Back_Name.getMessage())) {
             @Override
             public void click(GUIClickType type) {
-                openMembersGui(player, liveRes, false, resadmin, pi.getCurrentPage(), backAction);
+                if (backAction != null)
+                    backAction.run();
+                else
+                    player.closeInventory();
+            }
+        });
+
+        gui.fillEmptyButtons();
+        gui.open();
+    }
+
+    private void addMemberPresetButton(CMIGui gui, int slot, CMIMaterial icon, lm nameKey, lm loreKey,
+            Player actor, ClaimedResidence liveRes, UUID memberUuid, String presetKey, boolean resadmin, Runnable reopenDetail) {
+        gui.addButton(new CMIGuiButton(slot, buildControlItem(icon, nameKey.getMessage(), loreKey.getMessageList())) {
+            @Override
+            public void click(GUIClickType type) {
+                ClaimedResidence current = plugin.getResidenceManager().getByName(liveRes.getName());
+                if (current == null) {
+                    lm.Invalid_Residence.sendMessage(actor);
+                    actor.closeInventory();
+                    return;
+                }
+                plugin.getFlagUtilManager().applyPlayerPreset(actor, current, memberUuid, presetKey, resadmin);
+                reopenDetail.run();
+            }
+        });
+    }
+
+    /**
+     * 從其他已有設定的成員複製個人權限到目標成員（等同 /res pmirror 的圖形化版本）。
+     */
+    public void openMemberMirrorGui(Player player, ClaimedResidence liveRes, UUID targetMemberUuid, boolean resadmin, int page, Runnable backAction) {
+        if (player == null || !player.isOnline() || liveRes == null || targetMemberUuid == null)
+            return;
+
+        List<Entry<UUID, Map<String, Boolean>>> sources = new ArrayList<>();
+        for (Entry<UUID, Map<String, Boolean>> e : liveRes.getPermissions().getPlayerFlags().entrySet()) {
+            if (e.getKey() == null || e.getKey().equals(targetMemberUuid) || e.getValue() == null || e.getValue().isEmpty())
+                continue;
+            sources.add(e);
+        }
+        sources.sort(Comparator.comparing(e -> resolveDisplayPlayerName(e.getKey()), String.CASE_INSENSITIVE_ORDER));
+
+        int maxPages = Math.max(1, (sources.size() + 44) / 45);
+        int safePage = Math.max(1, Math.min(page, maxPages));
+        PageInfo pi = new PageInfo(45, sources.size(), safePage);
+
+        CMIGui gui = new CMIGui(player) {
+            @Override
+            public void pageChange(int newPage) {
+                openMemberMirrorGui(player, liveRes, targetMemberUuid, resadmin, newPage, backAction);
+            }
+        };
+        gui.setTitle(lm.Gui_Members_Mirror_Title.getMessage(resolveDisplayPlayerName(targetMemberUuid), pi.getCurrentPage(), Math.max(1, pi.getTotalPages())));
+        gui.setInvSize(GUIRows.r6);
+
+        if (sources.isEmpty()) {
+            gui.addButton(new CMIGuiButton(22, buildControlItem(
+                    CMIMaterial.PAPER,
+                    lm.Gui_Members_Mirror_EmptyName.getMessage())));
+        } else {
+            int slot = 0;
+            for (Entry<UUID, Map<String, Boolean>> src : sources) {
+                if (pi.isContinue())
+                    continue;
+                if (pi.isBreak())
+                    break;
+
+                final UUID srcUuid = src.getKey();
+                final String srcName = resolveDisplayPlayerName(srcUuid);
+                String summary = liveRes.getPermissions().listPlayerFlags(srcUuid);
+                if (summary.length() > 75) {
+                    summary = summary.substring(0, 72) + "...";
+                }
+                List<String> lore = Arrays.asList(
+                        lm.Gui_Members_FlagsLabel.getMessage(summary),
+                        "",
+                        lm.Gui_Members_Mirror_Click.getMessage(srcName));
+                CMIGuiButton btn = new CMIGuiButton(slot++, buildPlayerHeadItem(srcUuid, "&e" + srcName, lore)) {
+                    @Override
+                    public void click(GUIClickType type) {
+                        ClaimedResidence current = plugin.getResidenceManager().getByName(liveRes.getName());
+                        if (current == null) {
+                            lm.Invalid_Residence.sendMessage(player);
+                            player.closeInventory();
+                            return;
+                        }
+                        ResidencePermissions perms = current.getPermissions();
+                        if (!resadmin && !current.isOwner(player) && !perms.playerHas(player, Flags.admin, false)) {
+                            lm.General_NoPermission.sendMessage(player);
+                            player.closeInventory();
+                            return;
+                        }
+                        Map<String, Boolean> srcFlags = perms.getPlayerFlags(srcUuid);
+                        if (srcFlags != null) {
+                            Map<String, Boolean> snapshot = new java.util.LinkedHashMap<>(srcFlags);
+                            if (perms.removeAllPlayerFlags(player, targetMemberUuid, resadmin)) {
+                                for (Entry<String, Boolean> fe : snapshot.entrySet()) {
+                                    if (fe.getKey() != null && fe.getValue() != null) {
+                                        perms.setPlayerFlag(player, targetMemberUuid, fe.getKey(),
+                                                fe.getValue() ? FlagState.TRUE : FlagState.FALSE, resadmin, false);
+                                    }
+                                }
+                                lm.Gui_Members_Mirror_Applied.sendMessage(player, srcName, resolveDisplayPlayerName(targetMemberUuid), current.getName());
+                            }
+                        }
+                        if (backAction != null)
+                            backAction.run();
+                    }
+                };
+                btn.hideItemFlags();
+                gui.addButton(btn);
+            }
+        }
+
+        gui.addButton(new CMIGuiButton(46, buildControlItem(
+                CMIMaterial.ARROW,
+                lm.Gui_Button_Back_Name.getMessage())) {
+            @Override
+            public void click(GUIClickType type) {
+                if (backAction != null)
+                    backAction.run();
+                else
+                    player.closeInventory();
             }
         });
 
         gui.addPagination(pi);
         gui.fillEmptyButtons();
         gui.open();
+    }
+
+    private static String memberRoleLabel(MemberRole role) {
+        if (role == null)
+            return lm.Gui_Members_Role_Custom.getMessage();
+        switch (role) {
+        case ADMIN:
+            return lm.Gui_Members_Role_Admin.getMessage();
+        case TRUSTED:
+            return lm.Gui_Members_Role_Trusted.getMessage();
+        case BUILDER:
+            return lm.Gui_Members_Role_Builder.getMessage();
+        case NEIGHBOR:
+            return lm.Gui_Members_Role_Neighbor.getMessage();
+        case VISITOR:
+            return lm.Gui_Members_Role_Visitor.getMessage();
+        case BLOCKED:
+            return lm.Gui_Members_Role_Blocked.getMessage();
+        case CUSTOM:
+        default:
+            return lm.Gui_Members_Role_Custom.getMessage();
+        }
     }
 
     private void openOnlinePlayersPicker(Player player, ClaimedResidence liveRes, boolean resadmin, int page, Runnable backAction) {
@@ -1215,7 +1681,8 @@ public class ResidenceListGui implements Listener {
                             player.closeInventory();
                             return;
                         }
-                        plugin.getFlagUtilManager().openPsetFlagGui(player, targetUuid, current, resadmin, 1);
+                        Runnable reopenPicker = () -> openMembersGui(player, current, false, MemberFilterMode.ALL, resadmin, 1, backAction);
+                        openMemberDetailGui(player, current, targetUuid, resadmin, reopenPicker);
                     }
                 };
                 btn.hideItemFlags();
@@ -1449,6 +1916,40 @@ public class ResidenceListGui implements Listener {
         return lore;
     }
 
+    public List<RemoteResidenceEntry> collectSharedSubzoneEntries(
+            Player player, SortMode sort, String serverFilter, String searchQuery, boolean resadmin) {
+        CrossServerManager csm = plugin.getCrossServerManager();
+        ResidenceGuiMetaManager metaMgr = plugin.getGuiMetaManager();
+        CleanupReclaimManager reclaim = plugin.getCleanupReclaimManager();
+        UUID viewerUuid = player.getUniqueId();
+        boolean includeCross = csm != null && csm.isEnabled() && plugin.getConfigManager().isResidenceGuiShowCrossServer();
+        List<RemoteResidenceEntry> raw = csm != null
+                ? csm.getSharedSubzonesUnified(viewerUuid, includeCross)
+                : new ArrayList<>();
+
+        return ResidenceBrowserQuery.filterAndSort(
+                raw,
+                viewerUuid,
+                FilterMode.SHARED,
+                sort,
+                serverFilter,
+                null,
+                false,
+                false,
+                searchQuery,
+                resadmin,
+                plugin.getConfigManager().isResidenceGuiShowHiddenToOwner(),
+                entry -> metaMgr != null && metaMgr.isPinned(viewerUuid, entry.getServerName(), entry.getResName()),
+                entry -> reclaim != null && reclaim.isArchivedHolder(entry.getOwnerName()),
+                entry -> null,
+                entry -> effectiveLikes(metaMgr, entry),
+                entry -> {
+                    if (csm == null || entry.getOwnerUuid() == null)
+                        return 0L;
+                    return csm.resolveEffectiveLastSeen(entry.getOwnerUuid());
+                });
+    }
+
     public List<RemoteResidenceEntry> collectFilteredEntries(Player player, FilterMode filter, SortMode sort, String serverFilter, boolean resadmin) {
         return collectFilteredEntries(player, filter, sort, serverFilter, null, false, resadmin);
     }
@@ -1459,6 +1960,12 @@ public class ResidenceListGui implements Listener {
 
     public List<RemoteResidenceEntry> collectFilteredEntries(
             Player player, FilterMode filter, SortMode sort, String serverFilter, UUID ownerFilter, boolean archivedHolderOnly, boolean resadmin) {
+        return collectFilteredEntries(player, filter, sort, serverFilter, ownerFilter, archivedHolderOnly, false, null, resadmin);
+    }
+
+    public List<RemoteResidenceEntry> collectFilteredEntries(
+            Player player, FilterMode filter, SortMode sort, String serverFilter, UUID ownerFilter,
+            boolean archivedHolderOnly, boolean tpOnly, String searchQuery, boolean resadmin) {
         CrossServerManager csm = plugin.getCrossServerManager();
         ResidenceGuiMetaManager metaMgr = plugin.getGuiMetaManager();
         CleanupReclaimManager reclaim = plugin.getCleanupReclaimManager();
@@ -1467,93 +1974,34 @@ public class ResidenceListGui implements Listener {
 
         List<RemoteResidenceEntry> raw = includeCross
                 ? csm.getAllResidencesUnified()
-                : (csm != null ? csm.buildLocalEntriesSnapshot() : new ArrayList<>());
+                : (csm != null ? csm.buildLocalTopLevelEntriesSnapshot() : new ArrayList<>());
 
-        List<RemoteResidenceEntry> filtered = new ArrayList<>();
-        for (RemoteResidenceEntry entry : raw) {
-            if (serverFilter != null && !serverFilter.equalsIgnoreCase(entry.getServerName()))
-                continue;
-
-            boolean isOwner = entry.isOwner(viewerUuid);
-            boolean isPinned = metaMgr != null && metaMgr.isPinned(viewerUuid, entry.getServerName(), entry.getResName());
-            boolean isEntryArchived = reclaim != null && reclaim.isArchivedHolder(entry.getOwnerName());
-
-            if (archivedHolderOnly) {
-                if (!isEntryArchived)
-                    continue;
-                if (!resadmin && (entry.isHidden() || !entry.isListed()))
-                    continue;
-                filtered.add(entry);
-                continue;
-            }
-
-            if (ownerFilter != null) {
-                boolean matchesOwner = entry.isOwner(ownerFilter);
-                boolean matchesArchivedOrig = false;
-                if (!matchesOwner && isEntryArchived) {
+        return ResidenceBrowserQuery.filterAndSort(
+                raw,
+                viewerUuid,
+                filter,
+                sort,
+                serverFilter,
+                ownerFilter,
+                archivedHolderOnly,
+                tpOnly,
+                searchQuery,
+                resadmin,
+                plugin.getConfigManager().isResidenceGuiShowHiddenToOwner(),
+                entry -> metaMgr != null && metaMgr.isPinned(viewerUuid, entry.getServerName(), entry.getResName()),
+                entry -> reclaim != null && reclaim.isArchivedHolder(entry.getOwnerName()),
+                entry -> {
+                    if (reclaim == null)
+                        return null;
                     ReclaimEntry arc = reclaim.getArchivedEntry(entry.getServerName(), entry.getResName(), entry.getResUuid());
-                    matchesArchivedOrig = arc != null && ownerFilter.equals(arc.getOriginalOwnerUuid());
-                }
-                if (!matchesOwner && !matchesArchivedOrig)
-                    continue;
-                boolean viewerIsTarget = viewerUuid.equals(ownerFilter);
-                if (!resadmin && !isOwner && !viewerIsTarget && (entry.isHidden() || !entry.isListed()))
-                    continue;
-                filtered.add(entry);
-                continue;
-            }
-
-            switch (filter) {
-            case MINE:
-                if (!isOwner) {
-                    if (isEntryArchived) {
-                        ReclaimEntry arc = reclaim.getArchivedEntry(entry.getServerName(), entry.getResName(), entry.getResUuid());
-                        if (arc == null || !viewerUuid.equals(arc.getOriginalOwnerUuid()))
-                            continue;
-                    } else {
-                        continue;
-                    }
-                }
-                break;
-            case PINNED:
-                if (!isPinned)
-                    continue;
-                if (!resadmin && !isOwner && (entry.isHidden() || !entry.isListed()))
-                    continue;
-                break;
-            case ALL:
-            default:
-                if (!resadmin && (!entry.isListed() || entry.isHidden())) {
-                    if (!(isOwner && plugin.getConfigManager().isResidenceGuiShowHiddenToOwner()))
-                        continue;
-                }
-                break;
-            }
-            filtered.add(entry);
-        }
-
-        Comparator<RemoteResidenceEntry> comparator;
-        switch (sort) {
-        case LIKES:
-            comparator = Comparator.<RemoteResidenceEntry>comparingInt(e -> effectiveLikes(metaMgr, e)).reversed()
-                    .thenComparing(RemoteResidenceEntry::getResName, String.CASE_INSENSITIVE_ORDER);
-            break;
-        case NAME:
-            comparator = Comparator.comparing(RemoteResidenceEntry::getResName, String.CASE_INSENSITIVE_ORDER);
-            break;
-        case NEWEST:
-            comparator = Comparator.comparingLong(RemoteResidenceEntry::getCreateTime).reversed()
-                    .thenComparing(RemoteResidenceEntry::getResName, String.CASE_INSENSITIVE_ORDER);
-            break;
-        case DEFAULT:
-        default:
-            comparator = Comparator.<RemoteResidenceEntry>comparingInt(e -> (metaMgr != null && metaMgr.isPinned(viewerUuid, e.getServerName(), e.getResName())) ? 0 : 1)
-                    .thenComparing(Comparator.<RemoteResidenceEntry>comparingInt(e -> effectiveLikes(metaMgr, e)).reversed())
-                    .thenComparing(RemoteResidenceEntry::getResName, String.CASE_INSENSITIVE_ORDER);
-            break;
-        }
-        filtered.sort(comparator);
-        return filtered;
+                    return arc != null ? arc.getOriginalOwnerUuid() : null;
+                },
+                entry -> effectiveLikes(metaMgr, entry),
+                entry -> {
+                    if (csm == null || entry.getOwnerUuid() == null)
+                        return 0L;
+                    return csm.resolveEffectiveLastSeen(entry.getOwnerUuid());
+                });
     }
 
     private static int effectiveLikes(ResidenceGuiMetaManager metaMgr, RemoteResidenceEntry entry) {
@@ -1593,6 +2041,9 @@ public class ResidenceListGui implements Listener {
             if (seenLine != null) {
                 lore.add(seenLine);
             }
+            if (entry.isSharedWith(viewer.getUniqueId()) && !entry.isOwner(viewer.getUniqueId())) {
+                lore.add(lm.Gui_Entry_SharedBadge.getMessage());
+            }
             if (entry.isLocal()) {
                 ClaimedResidence localCardRes = plugin.getResidenceManager().getByName(entry.getResName());
                 if (com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(localCardRes)) {
@@ -1624,7 +2075,7 @@ public class ResidenceListGui implements Listener {
                         : lm.Gui_Entry_StatusHidden.getMessage();
                 lore.add(lm.Gui_Entry_Status.getMessage(statusStr));
             }
-            String tpStr = (entry.isTpPublic() || canManage)
+            String tpStr = entry.canViewerTeleport(viewer.getUniqueId(), resadmin)
                     ? lm.Gui_Entry_TeleportAvailable.getMessage()
                     : lm.Gui_Entry_TeleportRestricted.getMessage();
             lore.add(lm.Gui_Entry_Teleport.getMessage(tpStr));
@@ -1723,6 +2174,10 @@ public class ResidenceListGui implements Listener {
     }
 
     public void openBatchFlagPickerGui(Player player, int page, Runnable backAction) {
+        openBatchFlagPickerGui(player, FlagCategory.CORE, page, backAction);
+    }
+
+    public void openBatchFlagPickerGui(Player player, FlagCategory category, int page, Runnable backAction) {
         if (player == null || !player.isOnline() || !canUseAdminBatch(player, true))
             return;
 
@@ -1735,6 +2190,7 @@ public class ResidenceListGui implements Listener {
             return;
         }
 
+        FlagCategory activeCat = category == null ? FlagCategory.CORE : category;
         List<String> flagNames = new ArrayList<>();
         Map<String, Boolean> globalFlags = plugin.getPermissionManager().getAllFlags().getFlags();
         for (String fname : globalFlags.keySet()) {
@@ -1743,24 +2199,35 @@ public class ResidenceListGui implements Listener {
             Flags f = Flags.getFlag(fname);
             if (f != null && !f.isGlobalyEnabled())
                 continue;
+            if (!FlagCategory.matchesCategory(activeCat, fname, false))
+                continue;
             flagNames.add(fname);
         }
         flagNames.sort(String.CASE_INSENSITIVE_ORDER);
 
-        int maxPages = Math.max(1, (flagNames.size() + 44) / 45);
+        int maxPages = Math.max(1, (flagNames.size() + 35) / 36);
         int safePage = Math.max(1, Math.min(page, maxPages));
-        PageInfo pi = new PageInfo(45, flagNames.size(), safePage);
+        PageInfo pi = new PageInfo(36, flagNames.size(), safePage);
 
         CMIGui gui = new CMIGui(player) {
             @Override
             public void pageChange(int newPage) {
-                openBatchFlagPickerGui(player, newPage, backAction);
+                openBatchFlagPickerGui(player, activeCat, newPage, backAction);
             }
         };
         gui.setTitle(lm.Gui_Batch_Picker_Title.getMessage(selectedResidences.size(), pi.getCurrentPage(), Math.max(1, pi.getTotalPages())));
         gui.setInvSize(GUIRows.r6);
 
-        int slot = 0;
+        FlagCategory[] batchTabs = new FlagCategory[] {
+                FlagCategory.CORE, FlagCategory.BUILDING, FlagCategory.MOBS, FlagCategory.ENVIRONMENT, FlagCategory.ADMIN, FlagCategory.ALL
+        };
+        for (int idx = 0; idx < batchTabs.length; idx++) {
+            final FlagCategory tab = batchTabs[idx];
+            addBrowserFilterTab(gui, idx, tab.getIcon(), tab.getDisplayName(), tab == activeCat,
+                    () -> openBatchFlagPickerGui(player, tab, 1, backAction));
+        }
+
+        int slot = 9;
         for (String flagKey : flagNames) {
             if (pi.isContinue())
                 continue;
@@ -1781,7 +2248,7 @@ public class ResidenceListGui implements Listener {
                         targetState = FlagState.NEITHER;
                     }
                     applyBatchFlagOnMain(player, selectedKeys, targetFlag, targetState);
-                    openBatchFlagPickerGui(player, pi.getCurrentPage(), backAction);
+                    openBatchFlagPickerGui(player, activeCat, pi.getCurrentPage(), backAction);
                 }
             };
             btn.hideItemFlags();
@@ -1951,7 +2418,7 @@ public class ResidenceListGui implements Listener {
                 old.getWorldName(), old.getOwnerUuid(), old.getOwnerName(),
                 old.getTpX(), old.getTpY(), old.getTpZ(), old.getTpYaw(), old.getTpPitch(),
                 old.isHidden(), old.isTpPublic(), meta.isListed(), meta.getAlias(), meta.getDescription(), meta.getIcon(),
-                effectiveLikes(plugin.getGuiMetaManager(), old), old.getCreateTime(), old.isLocal());
+                effectiveLikes(plugin.getGuiMetaManager(), old), old.getCreateTime(), old.isLocal(), old.getSharedUuids());
     }
 
     private CMIMaterial resolveIconMaterial(String iconName) {
@@ -2019,19 +2486,29 @@ public class ResidenceListGui implements Listener {
         return plugin.getConfigManager().getCrossServerDisplayName(serverName);
     }
 
-    private String buildBrowserTitle(FilterMode filter, String serverFilter, String ownerFilterName, PageInfo pi) {
+    private String buildBrowserTitle(FilterMode filter, String serverFilter, String ownerFilterName, String searchQuery, PageInfo pi) {
+        return buildBrowserTitle(filter, serverFilter, ownerFilterName, searchQuery, false, 0, pi);
+    }
+
+    private String buildBrowserTitle(FilterMode filter, String serverFilter, String ownerFilterName, String searchQuery, boolean subzoneSharedView, int subzoneCount, PageInfo pi) {
         int totalPages = Math.max(1, pi.getTotalPages());
+        String searchTag = (searchQuery != null && !searchQuery.isEmpty()) ? " [" + searchQuery + "]" : "";
         if (ownerFilterName != null && !ownerFilterName.isEmpty()) {
-            return lm.Gui_Browser_TitlePlayer.getMessage(ownerFilterName, pi.getCurrentPage(), totalPages);
+            return lm.Gui_Browser_TitlePlayer.getMessage(ownerFilterName, pi.getCurrentPage(), totalPages) + searchTag;
         }
-        String srv = serverFilter == null ? "" : " [" + displayServerName(serverFilter) + "]";
-        return lm.Gui_Browser_Title.getMessage(filterLabel(filter), srv, pi.getCurrentPage(), totalPages);
+        String srv = (serverFilter == null ? "" : " [" + displayServerName(serverFilter) + "]") + searchTag;
+        String baseFilterLabel = subzoneSharedView
+                ? lm.Gui_Shared_SubzoneFolder_Name.getMessage(subzoneCount).trim()
+                : filterLabel(filter);
+        return lm.Gui_Browser_Title.getMessage(baseFilterLabel, srv, pi.getCurrentPage(), totalPages);
     }
 
     private static String filterLabel(FilterMode filter) {
         switch (filter) {
         case MINE:
             return lm.Gui_Filter_Mine.getMessage();
+        case SHARED:
+            return lm.Gui_Filter_Shared.getMessage();
         case PINNED:
             return lm.Gui_Filter_Pinned.getMessage();
         case ALL:
@@ -2048,6 +2525,8 @@ public class ResidenceListGui implements Listener {
             return lm.Gui_Sort_Name.getMessage();
         case NEWEST:
             return lm.Gui_Sort_Newest.getMessage();
+        case ACTIVE:
+            return lm.Gui_Sort_Active.getMessage();
         case DEFAULT:
         default:
             return lm.Gui_Sort_Default.getMessage();
@@ -2101,7 +2580,13 @@ public class ResidenceListGui implements Listener {
             if (!player.isOnline()) {
                 return;
             }
-            if ("cancel".equalsIgnoreCase(msg)) {
+            if (edit.field == EditField.BROWSER_SEARCH) {
+                if (edit.textCallback != null) {
+                    edit.textCallback.accept("cancel".equalsIgnoreCase(msg) || "取消".equals(msg) ? null : msg);
+                }
+                return;
+            }
+            if ("cancel".equalsIgnoreCase(msg) || "取消".equals(msg)) {
                 lm.Gui_Msg_EditCancelled.sendMessage(player);
                 return;
             }
@@ -2130,7 +2615,7 @@ public class ResidenceListGui implements Listener {
                     lm.Invalid_Player.sendMessage(player);
                     return;
                 }
-                plugin.getFlagUtilManager().openPsetFlagGui(player, targetUuid, liveRes, edit.resadmin, 1);
+                openMemberDetailGui(player, liveRes, targetUuid, edit.resadmin, edit.reopenCallback);
                 return;
             }
 

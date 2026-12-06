@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.bekvon.bukkit.residence.crossserver.RemoteResidenceEntry;
+import com.bekvon.bukkit.residence.gui.PlayerGuiPrefs;
 import com.bekvon.bukkit.residence.gui.ResidenceGuiMetadata;
 
 public class DatabaseStorageManager {
@@ -282,6 +283,7 @@ public class DatabaseStorageManager {
                     + "icon VARCHAR(64),"
                     + "likes INT NOT NULL DEFAULT 0,"
                     + "create_time BIGINT NOT NULL,"
+                    + "shared_uuids TEXT,"
                     + "updated_at BIGINT NOT NULL,"
                     + "PRIMARY KEY (server_name, res_key)"
                     + ")");
@@ -360,10 +362,25 @@ public class DatabaseStorageManager {
                     + "PRIMARY KEY (server_name, res_key)"
                     + ")");
 
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + tablePrefix + "player_gui_prefs ("
+                    + "player_uuid VARCHAR(36) PRIMARY KEY,"
+                    + "tp_only INTEGER NOT NULL DEFAULT 1,"
+                    + "sort_mode VARCHAR(32) NOT NULL DEFAULT 'DEFAULT',"
+                    + "flag_category VARCHAR(32) NOT NULL DEFAULT 'CORE',"
+                    + "updated_at BIGINT NOT NULL"
+                    + ")");
+
             // Idempotent migration for existing cleanup_reclaim tables created before res_uuid was added
             if (!hasColumn(conn, tablePrefix + "cleanup_reclaim", "res_uuid")) {
                 try {
                     st.executeUpdate("ALTER TABLE " + tablePrefix + "cleanup_reclaim ADD COLUMN res_uuid VARCHAR(36)");
+                } catch (SQLException ignored) {
+                }
+            }
+            // Idempotent migration for existing residence_index tables created before shared_uuids was added
+            if (!hasColumn(conn, tablePrefix + "residence_index", "shared_uuids")) {
+                try {
+                    st.executeUpdate("ALTER TABLE " + tablePrefix + "residence_index ADD COLUMN shared_uuids TEXT");
                 } catch (SQLException ignored) {
                 }
             }
@@ -487,26 +504,26 @@ public class DatabaseStorageManager {
                     String upsertSql = isMySqlFamily()
                             ? "INSERT INTO " + tablePrefix + "residence_index ("
                                     + "server_name, res_key, res_name, res_uuid, world_name, owner_uuid, owner_name, "
-                                    + "tp_x, tp_y, tp_z, tp_yaw, tp_pitch, hidden, tp_public, listed, alias, description, icon, likes, create_time, updated_at"
-                                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                                    + "tp_x, tp_y, tp_z, tp_yaw, tp_pitch, hidden, tp_public, listed, alias, description, icon, likes, create_time, shared_uuids, updated_at"
+                                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                                     + "ON DUPLICATE KEY UPDATE "
                                     + "res_name=VALUES(res_name), res_uuid=VALUES(res_uuid), world_name=VALUES(world_name), "
                                     + "owner_uuid=VALUES(owner_uuid), owner_name=VALUES(owner_name), "
                                     + "tp_x=VALUES(tp_x), tp_y=VALUES(tp_y), tp_z=VALUES(tp_z), tp_yaw=VALUES(tp_yaw), tp_pitch=VALUES(tp_pitch), "
                                     + "hidden=VALUES(hidden), tp_public=VALUES(tp_public), listed=VALUES(listed), "
                                     + "alias=VALUES(alias), description=VALUES(description), icon=VALUES(icon), "
-                                    + "likes=VALUES(likes), create_time=VALUES(create_time), updated_at=VALUES(updated_at)"
+                                    + "likes=VALUES(likes), create_time=VALUES(create_time), shared_uuids=VALUES(shared_uuids), updated_at=VALUES(updated_at)"
                             : "INSERT INTO " + tablePrefix + "residence_index ("
                                     + "server_name, res_key, res_name, res_uuid, world_name, owner_uuid, owner_name, "
-                                    + "tp_x, tp_y, tp_z, tp_yaw, tp_pitch, hidden, tp_public, listed, alias, description, icon, likes, create_time, updated_at"
-                                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                                    + "tp_x, tp_y, tp_z, tp_yaw, tp_pitch, hidden, tp_public, listed, alias, description, icon, likes, create_time, shared_uuids, updated_at"
+                                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                                     + "ON CONFLICT (server_name, res_key) DO UPDATE SET "
                                     + "res_name=excluded.res_name, res_uuid=excluded.res_uuid, world_name=excluded.world_name, "
                                     + "owner_uuid=excluded.owner_uuid, owner_name=excluded.owner_name, "
                                     + "tp_x=excluded.tp_x, tp_y=excluded.tp_y, tp_z=excluded.tp_z, tp_yaw=excluded.tp_yaw, tp_pitch=excluded.tp_pitch, "
                                     + "hidden=excluded.hidden, tp_public=excluded.tp_public, listed=excluded.listed, "
                                     + "alias=excluded.alias, description=excluded.description, icon=excluded.icon, "
-                                    + "likes=excluded.likes, create_time=excluded.create_time, updated_at=excluded.updated_at";
+                                    + "likes=excluded.likes, create_time=excluded.create_time, shared_uuids=excluded.shared_uuids, updated_at=excluded.updated_at";
 
                     try (PreparedStatement ins = conn.prepareStatement(upsertSql)) {
                         for (RemoteResidenceEntry e : entries) {
@@ -532,7 +549,8 @@ public class DatabaseStorageManager {
                             ins.setString(18, e.getIcon());
                             ins.setInt(19, e.getLikes());
                             ins.setLong(20, e.getCreateTime());
-                            ins.setLong(21, now);
+                            ins.setString(21, e.serializeSharedUuids());
+                            ins.setLong(22, now);
                             ins.executeUpdate();
                         }
                     }
@@ -586,7 +604,7 @@ public class DatabaseStorageManager {
     public List<RemoteResidenceEntry> fetchAllIndexedResidences(String localServerName) throws SQLException {
         List<RemoteResidenceEntry> list = new ArrayList<>();
         String sql = "SELECT server_name, res_key, res_name, res_uuid, world_name, owner_uuid, owner_name, "
-                + "tp_x, tp_y, tp_z, tp_yaw, tp_pitch, hidden, tp_public, listed, alias, description, icon, likes, create_time "
+                + "tp_x, tp_y, tp_z, tp_yaw, tp_pitch, hidden, tp_public, listed, alias, description, icon, likes, create_time, shared_uuids "
                 + "FROM " + tablePrefix + "residence_index";
         try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -614,10 +632,39 @@ public class DatabaseStorageManager {
                         rs.getString("icon"),
                         rs.getInt("likes"),
                         rs.getLong("create_time"),
-                        localServerName != null && localServerName.equalsIgnoreCase(srv)));
+                        localServerName != null && localServerName.equalsIgnoreCase(srv),
+                        RemoteResidenceEntry.parseSharedUuids(rs.getString("shared_uuids"))));
             }
         }
         return list;
+    }
+
+    public String findConflictingServerForName(String resKey, String localServerName) throws SQLException {
+        if (resKey == null || resKey.trim().isEmpty() || resKey.contains("."))
+            return null;
+        String lowerKey = resKey.trim().toLowerCase(Locale.ROOT);
+        String localKey = normalizeServerKey(localServerName);
+        String indexSql = "SELECT server_name FROM " + tablePrefix + "residence_index WHERE LOWER(res_key) = ? AND LOWER(server_name) <> ? LIMIT 1";
+        try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(indexSql)) {
+            ps.setString(1, lowerKey);
+            ps.setString(2, localKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("server_name");
+                }
+            }
+        }
+        String resSql = "SELECT server_name FROM " + tablePrefix + "quota_reservations WHERE LOWER(res_key) = ? AND LOWER(server_name) <> ? LIMIT 1";
+        try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(resSql)) {
+            ps.setString(1, lowerKey);
+            ps.setString(2, localKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("server_name");
+                }
+            }
+        }
+        return null;
     }
 
     public int countRemoteResidencesForOwner(UUID ownerUuid, String excludeServerName) throws SQLException {
@@ -626,7 +673,7 @@ public class DatabaseStorageManager {
         String excluded = (excludeServerName == null || excludeServerName.trim().isEmpty())
                 ? ""
                 : normalizeServerKey(excludeServerName);
-        String sql = "SELECT COUNT(*) FROM " + tablePrefix + "residence_index WHERE owner_uuid = ? AND LOWER(server_name) <> ?";
+        String sql = "SELECT COUNT(*) FROM " + tablePrefix + "residence_index WHERE owner_uuid = ? AND LOWER(server_name) <> ? AND res_key NOT LIKE '%.%'";
         try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, ownerUuid.toString());
             ps.setString(2, excluded);
@@ -650,7 +697,7 @@ public class DatabaseStorageManager {
                 + (isMySqlFamily() ? "ON DUPLICATE KEY UPDATE owner_uuid = VALUES(owner_uuid)"
                         : "ON CONFLICT (owner_uuid) DO UPDATE SET owner_uuid = excluded.owner_uuid");
         String count = "SELECT COUNT(*) FROM (SELECT LOWER(server_name) AS node, res_key FROM " + tablePrefix
-                + "residence_index WHERE owner_uuid = ? UNION SELECT server_name AS node, res_key FROM "
+                + "residence_index WHERE owner_uuid = ? AND res_key NOT LIKE '%.%' UNION SELECT server_name AS node, res_key FROM "
                 + tablePrefix + "quota_reservations WHERE owner_uuid = ?) owned";
         String selectPrev = "SELECT owner_uuid FROM " + tablePrefix + "quota_reservations WHERE server_name = ? AND res_key = ?";
         String upsert = isMySqlFamily()
@@ -1499,6 +1546,51 @@ public class DatabaseStorageManager {
             try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, srv);
                 ps.setString(2, resKey.toLowerCase());
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    public Map<UUID, PlayerGuiPrefs> loadAllPlayerGuiPrefs() throws SQLException {
+        Map<UUID, PlayerGuiPrefs> result = new HashMap<>();
+        String sql = "SELECT player_uuid, tp_only, sort_mode, flag_category, updated_at FROM " + tablePrefix + "player_gui_prefs";
+        try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                UUID uuid = parseUuid(rs.getString("player_uuid"));
+                if (uuid == null)
+                    continue;
+                boolean tpOnly = rs.getInt("tp_only") != 0;
+                result.put(uuid, new PlayerGuiPrefs(
+                        tpOnly,
+                        PlayerGuiPrefs.parseSortMode(rs.getString("sort_mode")),
+                        PlayerGuiPrefs.parseFlagCategory(rs.getString("flag_category")),
+                        rs.getLong("updated_at")));
+            }
+        }
+        return result;
+    }
+
+    public void upsertPlayerGuiPrefs(UUID playerUuid, PlayerGuiPrefs prefs) throws SQLException {
+        if (playerUuid == null || prefs == null)
+            return;
+        long ts = prefs.getUpdatedAt() > 0L ? prefs.getUpdatedAt() : System.currentTimeMillis();
+        String sql = isMySqlFamily()
+                ? "INSERT INTO " + tablePrefix + "player_gui_prefs (player_uuid, tp_only, sort_mode, flag_category, updated_at) VALUES (?, ?, ?, ?, ?) "
+                        + "ON DUPLICATE KEY UPDATE "
+                        + "tp_only = IF(VALUES(updated_at) >= updated_at, VALUES(tp_only), tp_only), "
+                        + "sort_mode = IF(VALUES(updated_at) >= updated_at, VALUES(sort_mode), sort_mode), "
+                        + "flag_category = IF(VALUES(updated_at) >= updated_at, VALUES(flag_category), flag_category), "
+                        + "updated_at = GREATEST(updated_at, VALUES(updated_at))"
+                : "INSERT INTO " + tablePrefix + "player_gui_prefs (player_uuid, tp_only, sort_mode, flag_category, updated_at) VALUES (?, ?, ?, ?, ?) "
+                        + "ON CONFLICT (player_uuid) DO UPDATE SET tp_only = excluded.tp_only, sort_mode = excluded.sort_mode, flag_category = excluded.flag_category, updated_at = excluded.updated_at "
+                        + "WHERE excluded.updated_at >= " + tablePrefix + "player_gui_prefs.updated_at";
+        synchronized (sqliteWriteLock) {
+            try (Connection conn = openConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, playerUuid.toString());
+                ps.setInt(2, prefs.isTpOnly() ? 1 : 0);
+                ps.setString(3, prefs.getSortMode().name());
+                ps.setString(4, prefs.getFlagCategory().name());
+                ps.setLong(5, ts);
                 ps.executeUpdate();
             }
         }
