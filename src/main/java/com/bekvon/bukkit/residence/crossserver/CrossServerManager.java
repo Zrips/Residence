@@ -185,6 +185,24 @@ public class CrossServerManager {
             if (res == null || !res.isTopArea())
                 continue;
             list.add(toEntry(res, srv, metaMgr));
+            for (ClaimedResidence sub : com.bekvon.bukkit.residence.protection.SharedAccessPolicy.collectAllSubzonesRecursive(res)) {
+                if (!com.bekvon.bukkit.residence.protection.SharedAccessPolicy.collectSharedPlayerUuids(sub).isEmpty()) {
+                    list.add(toEntry(sub, srv, metaMgr));
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<RemoteResidenceEntry> buildLocalTopLevelEntriesSnapshot() {
+        String srv = getServerName();
+        ResidenceGuiMetaManager metaMgr = plugin.getGuiMetaManager();
+        List<RemoteResidenceEntry> list = new ArrayList<>();
+        Collection<ClaimedResidence> snapshot = new ArrayList<>(plugin.getResidenceManager().getResidences().values());
+        for (ClaimedResidence res : snapshot) {
+            if (res == null || !res.isTopArea())
+                continue;
+            list.add(toEntry(res, srv, metaMgr));
         }
         return list;
     }
@@ -227,7 +245,8 @@ public class CrossServerManager {
                 meta.getIcon(),
                 likes,
                 res.getCreateTime(),
-                true);
+                true,
+                com.bekvon.bukkit.residence.protection.SharedAccessPolicy.collectSharedPlayerUuids(res));
     }
 
     public synchronized void syncLocalIndexNow() {
@@ -276,7 +295,8 @@ public class CrossServerManager {
                                     liveMeta != null ? liveMeta.getIcon() : entry.getIcon(),
                                     liveLikes,
                                     entry.getCreateTime(),
-                                    false);
+                                    false,
+                                    entry.getSharedUuids());
                         }
                     }
                     nextRemote.put(effective.getQualifiedKey(), effective);
@@ -289,7 +309,13 @@ public class CrossServerManager {
     }
 
     public List<RemoteResidenceEntry> getRemoteResidences() {
-        return new ArrayList<>(remoteCache.values());
+        List<RemoteResidenceEntry> result = new ArrayList<>();
+        for (RemoteResidenceEntry entry : remoteCache.values()) {
+            if (!entry.isSubzone()) {
+                result.add(entry);
+            }
+        }
+        return result;
     }
 
     public List<RemoteResidenceEntry> getRemoteResidencesByOwner(UUID ownerUuid) {
@@ -298,6 +324,9 @@ public class CrossServerManager {
         CleanupReclaimManager reclaimMgr = plugin.getCleanupReclaimManager();
         List<RemoteResidenceEntry> result = new ArrayList<>();
         for (RemoteResidenceEntry entry : remoteCache.values()) {
+            if (entry.isSubzone()) {
+                continue;
+            }
             if (ownerUuid.equals(entry.getOwnerUuid())) {
                 result.add(entry);
                 continue;
@@ -318,7 +347,7 @@ public class CrossServerManager {
             return Collections.emptyList();
         List<RemoteResidenceEntry> result = new ArrayList<>();
         for (RemoteResidenceEntry entry : remoteCache.values()) {
-            if (reclaimMgr.isArchivedHolder(entry.getOwnerName())) {
+            if (!entry.isSubzone() && reclaimMgr.isArchivedHolder(entry.getOwnerName())) {
                 result.add(entry);
             }
         }
@@ -326,11 +355,47 @@ public class CrossServerManager {
     }
 
     public List<RemoteResidenceEntry> getAllResidencesUnified() {
-        List<RemoteResidenceEntry> all = new ArrayList<>(buildLocalEntriesSnapshot());
+        List<RemoteResidenceEntry> all = new ArrayList<>(buildLocalTopLevelEntriesSnapshot());
         if (isEnabled()) {
-            all.addAll(remoteCache.values());
+            for (RemoteResidenceEntry entry : remoteCache.values()) {
+                if (!entry.isSubzone()) {
+                    all.add(entry);
+                }
+            }
         }
         return all;
+    }
+
+    public List<RemoteResidenceEntry> getSharedSubzonesUnified(UUID viewerUuid) {
+        return getSharedSubzonesUnified(viewerUuid, isEnabled());
+    }
+
+    public List<RemoteResidenceEntry> getSharedSubzonesUnified(UUID viewerUuid, boolean includeRemote) {
+        if (viewerUuid == null)
+            return Collections.emptyList();
+        String srv = getServerName();
+        ResidenceGuiMetaManager metaMgr = plugin.getGuiMetaManager();
+        List<RemoteResidenceEntry> result = new ArrayList<>();
+        Collection<ClaimedResidence> snapshot = new ArrayList<>(plugin.getResidenceManager().getResidences().values());
+        for (ClaimedResidence res : snapshot) {
+            if (res == null || !res.isTopArea())
+                continue;
+            for (ClaimedResidence sub : com.bekvon.bukkit.residence.protection.SharedAccessPolicy.collectAllSubzonesRecursive(res)) {
+                if (sub.getOwnerUUID() != null && sub.getOwnerUUID().equals(viewerUuid))
+                    continue;
+                if (com.bekvon.bukkit.residence.protection.SharedAccessPolicy.collectSharedPlayerUuids(sub).contains(viewerUuid)) {
+                    result.add(toEntry(sub, srv, metaMgr));
+                }
+            }
+        }
+        if (includeRemote && isEnabled()) {
+            for (RemoteResidenceEntry entry : remoteCache.values()) {
+                if (entry.isSubzone() && !entry.isOwner(viewerUuid) && entry.isSharedWith(viewerUuid)) {
+                    result.add(entry);
+                }
+            }
+        }
+        return result;
     }
 
     public Set<String> getAvailableServers() {
@@ -405,10 +470,30 @@ public class CrossServerManager {
             return 0;
         int cached = 0;
         for (RemoteResidenceEntry entry : remoteCache.values()) {
-            if (ownerUuid.equals(entry.getOwnerUuid()))
+            if (!entry.isSubzone() && ownerUuid.equals(entry.getOwnerUuid()))
                 cached++;
         }
         return cached;
+    }
+
+    public String findRemoteConflictServer(String resName) {
+        if (!isEnabled() || resName == null || resName.trim().isEmpty() || resName.contains("."))
+            return null;
+        String lower = resName.trim().toLowerCase(Locale.ROOT);
+        for (RemoteResidenceEntry entry : remoteCache.values()) {
+            if (!entry.isSubzone() && entry.getResKey().equals(lower)) {
+                return entry.getServerName();
+            }
+        }
+        DatabaseStorageManager db = plugin.getDatabaseStorageManager();
+        if (db != null && db.isInitialized()) {
+            try {
+                return db.findConflictingServerForName(lower, getServerName());
+            } catch (SQLException ex) {
+                plugin.getLogger().log(Level.WARNING, "Failed to check cross-server residence name uniqueness for " + resName, ex);
+            }
+        }
+        return null;
     }
 
     public List<RemoteResidenceEntry> findRemoteMatches(String query) {
@@ -454,7 +539,9 @@ public class CrossServerManager {
 
         List<RemoteResidenceEntry> matches = findRemoteMatches(targetQuery);
         if (targetQuery.indexOf(':') < 0 && !resadmin)
-            matches.removeIf(entry -> entry.isHidden() && !entry.isOwner(player.getUniqueId()));
+            matches.removeIf(entry -> entry.isHidden()
+                    && !entry.isOwner(player.getUniqueId())
+                    && !entry.isSharedWith(player.getUniqueId()));
         if (matches.isEmpty())
             return false;
 
@@ -465,8 +552,7 @@ public class CrossServerManager {
                     sb.append(", ");
                 sb.append(e.getQualifiedName());
             }
-            player.sendMessage(CMIChatColor.translate("&eMultiple servers have residence &6" + targetQuery
-                    + "&e. Please specify server: &6" + sb));
+            lm.Residence_CrossServerAmbiguous.sendMessage(player, targetQuery, sb.toString());
             return true;
         }
 

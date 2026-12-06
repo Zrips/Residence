@@ -1,5 +1,8 @@
 package com.bekvon.bukkit.residence.crossserver;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 public final class RemoteResidenceEntry {
@@ -25,6 +28,7 @@ public final class RemoteResidenceEntry {
     private final int likes;
     private final long createTime;
     private final boolean local;
+    private final Set<UUID> sharedUuids;
 
     public RemoteResidenceEntry(
             String serverName,
@@ -48,6 +52,34 @@ public final class RemoteResidenceEntry {
             int likes,
             long createTime,
             boolean local) {
+        this(serverName, resKey, resName, resUuid, worldName, ownerUuid, ownerName,
+                tpX, tpY, tpZ, tpYaw, tpPitch, hidden, tpPublic, listed,
+                alias, description, icon, likes, createTime, local, Collections.emptySet());
+    }
+
+    public RemoteResidenceEntry(
+            String serverName,
+            String resKey,
+            String resName,
+            UUID resUuid,
+            String worldName,
+            UUID ownerUuid,
+            String ownerName,
+            double tpX,
+            double tpY,
+            double tpZ,
+            float tpYaw,
+            float tpPitch,
+            boolean hidden,
+            boolean tpPublic,
+            boolean listed,
+            String alias,
+            String description,
+            String icon,
+            int likes,
+            long createTime,
+            boolean local,
+            Set<UUID> sharedUuids) {
         this.serverName = serverName == null ? "default" : serverName;
         this.resKey = resKey == null ? "" : resKey.toLowerCase();
         this.resName = resName == null ? "" : resName;
@@ -69,6 +101,9 @@ public final class RemoteResidenceEntry {
         this.likes = likes;
         this.createTime = createTime;
         this.local = local;
+        this.sharedUuids = (sharedUuids == null || sharedUuids.isEmpty())
+                ? Collections.emptySet()
+                : Collections.unmodifiableSet(new LinkedHashSet<>(sharedUuids));
     }
 
     public String getServerName() {
@@ -81,6 +116,10 @@ public final class RemoteResidenceEntry {
 
     public String getResName() {
         return resName;
+    }
+
+    public boolean isSubzone() {
+        return resKey.indexOf('.') >= 0;
     }
 
     public String getQualifiedKey() {
@@ -157,6 +196,56 @@ public final class RemoteResidenceEntry {
 
     public int getLikes() {
         return likes;
+    }
+
+    public Set<UUID> getSharedUuids() {
+        return sharedUuids;
+    }
+
+    public boolean isSharedWith(UUID playerUuid) {
+        return playerUuid != null && sharedUuids.contains(playerUuid);
+    }
+
+    public boolean canViewerTeleport(UUID viewerUuid, boolean resadmin) {
+        if (resadmin || tpPublic) {
+            return true;
+        }
+        if (viewerUuid == null) {
+            return false;
+        }
+        return (ownerUuid != null && ownerUuid.equals(viewerUuid)) || sharedUuids.contains(viewerUuid);
+    }
+
+    public String serializeSharedUuids() {
+        if (sharedUuids.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(sharedUuids.size() * 37);
+        for (UUID u : sharedUuids) {
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(u.toString());
+        }
+        return sb.toString();
+    }
+
+    public static Set<UUID> parseSharedUuids(String csv) {
+        if (csv == null || csv.trim().isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<UUID> out = new LinkedHashSet<>();
+        for (String token : csv.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                out.add(UUID.fromString(trimmed));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return out.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(out);
     }
 
     public long getCreateTime() {

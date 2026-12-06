@@ -260,6 +260,8 @@ Language:
     AlreadyRented: '&e領地 &6%1 &e已出租給 &6%2&e。'
     CantAutoPay: '&e領地不允許自動付款，自動付款將設定為 &6false&e。'
     AlreadyExists: '&c(´･_･`) 已存在名稱為 &6%1 &c的領地。'
+    AlreadyExistsCrossServer: '&c(´･_･`) 領地名稱 &6%1 &c已在分流 &e%2 &c存在了，請換個名稱吧！'
+    CrossServerAmbiguous: '&e多個分流都有名為 &6%1 &e的領地，請加上分流前綴傳送：&6%2'
     Create: '&e(๑•̀ㅂ•́)و✧ 已建立領地：&6%1&e！'
     Rename: '&e領地 &6%1 &e已被重新命名為 &6%2'
     Remove: '&e領地 &6%1 &e已被移除……'
@@ -312,6 +314,15 @@ Language:
     NotOwned: '&c(っ´ω`c) 玩家 &6%1 &c沒有擁有任何領地。'
     OwnerChangeAll: '&e已將 &6%1 &e個領地從 &6%2 &e轉移給 &6%3&e。'
     OwnerChangeAllSkipped: '&c(´･_･`) 因突襲進行中，已跳過 &6%1 &c個領地。'
+    SharedList:
+      Header: '&6=== 朋友授權給我的領地（共 &e%1 &6個，第 %2/%3 頁）==='
+      Empty: '&7(っ´ω`c) 目前還沒有任何朋友授權你進入／傳送的領地喔！'
+      Line: '&b★ &e%1 &7（擁有者：&f%2&7）&8[%3] &a[點擊傳送]'
+      OpenGui: '&e[點我開啟授權領地 GUI（可直接收藏置頂）]'
+      SubzonesBtn: '&b[查看子領地授權清單 (%1)]'
+      BackMainBtn: '&e[返回主領地授權清單]'
+      SubzonesHeader: '&6=== 朋友授權給我的子領地（共 &e%1 &6個，第 %2/%3 頁）==='
+      SubzonesEmpty: '&7(っ´ω`c) 目前沒有任何朋友授權給你的子領地喔！'
     CleanupRestored: '&a(๑•̀ㅂ•́)و✧ 歡迎回來！先前因久未上線由系統暫管的領地 &e%1 &a已經自動還給你，原本的設定也都完整保留喔！'
     ArchivedInfo: '&e狀態：&c原領主太久沒上線，目前由系統暫管中 &7（原擁有者：&6%1&7）'
     ArchivedInfoUnknown: '&e狀態：&c原領主太久沒上線，目前由系統暫管中'
@@ -327,6 +338,7 @@ Language:
     ListArchivedSuffix: ' &7[原領主：&f%1 &8| &7上次上線：%2&7]'
     ListArchivedUnknownSuffix: ' &7[原領主：&c未設定&7]'
     ListLastSeenSuffix: ' &8（&7上次上線：%1&8）'
+    ListSharedShortcut: '&a[點此查看授權給我的領地]'
   Rent:
     Disabled: '&c(´･_･`) 已關閉出租……'
     DisableRenew: '&e領地 &6%1 &e不會在租約到期時自動續租。'
@@ -449,15 +461,81 @@ Language:
     Browser:
       Title: '&2領地清單 - %1%2 &8(%3/%4)'
       TitlePlayer: '&2領地清單 - %1 的領地 &8(%2/%3)'
+      EmptyName: '&7(っ´ω`c) 找不到符合條件的領地'
+      EmptyLore:
+      - '&7可以試著清除搜尋關鍵字、切換上方分頁，'
+      - '&7或關閉「只看可傳送」篩選試試看喔！'
+      Tab:
+        Selected: '&a目前檢視中'
+        Click: '&e點擊切換到此分頁'
+    Flags:
+      Cat:
+        Core: 常用核心
+        Building: 建築與互動
+        Mobs: 生物與戰鬥
+        Environment: 紅石與環境
+        Admin: 進階與管理
+        Modified: 已修改
+        All: 全部旗標
+      Tab:
+        Selected: '&a目前檢視中'
+        Click: '&e點擊切換到此分類'
+      Search:
+        Name: '&e搜尋權限旗標'
+        Current: '&7目前關鍵字：&b%1'
+        Lore:
+        - '&e左鍵點擊：&f輸入中文或英文關鍵字搜尋'
+        - '&e右鍵點擊：&c清除搜尋條件'
+        Prompt: '&a請在聊天欄輸入想找的旗標關鍵字（例如「箱子」「門」「tp」，輸入 &ccancel &a取消或 &eclear &a清除）：'
+      Empty:
+        Name: '&7(っ´ω`c) 找不到符合的權限旗標'
+        Lore:
+        - '&7試著切換其他分類，或右鍵清除搜尋關鍵字喔！'
+      Preset:
+        BtnName: '&d一鍵預設組'
+        BtnLore:
+        - '&7不用翻找單一旗標，'
+        - '&7點擊即可套用常用權限／角色範本！'
+        ResTitle: '&6快捷權限預設：&e%1'
+        PlayerTitle: '&d成員角色範本：&e%1'
+        Applied: '&a(๑•̀ㅂ•́)و✧ 已將「&e%1&a」套用到領地 &6%2&a！'
+        ResPublicName: '&a公開參觀'
+        ResPublicLore:
+        - '&7開啟 tp、move、use 與門鎖互動，'
+        - '&8同時保護箱子與建築不被破壞。'
+        ResPrivateName: '&c私人領地'
+        ResPrivateLore:
+        - '&7關閉 tp、build、container 與 use，'
+        - '&8只留給自己與已授權的好友使用。'
+        ResShopName: '&6公共商店'
+        ResShopLore:
+        - '&7開啟 tp、move、use、trade 與 shop，'
+        - '&8適合商店街或公開交易領地。'
+        ResResetName: '&f還原預設旗標'
+        ResResetLore:
+        - '&7將領地旗標重設回伺服器預設值。'
     Filter:
       All: 全服公開
       Mine: 我的領地
+      Shared: 授權給我
       Pinned: 已收藏
+    Shared:
+      SubzoneFolder:
+        Name: '&b&l子領地授權清單 &7(%1)'
+        Lore:
+        - '&7朋友在他的領地內切出了子領地，'
+        - '&7並特別授權給你權限（如攤位、房間）。'
+        - '&a左鍵 &7進入子領地列表並一鍵傳送'
+      BackMain:
+        Name: '&e&l← 返回主領地授權'
+        Lore:
+        - '&7回到「授權給我」的主領地清單'
     Sort:
       Default: 預設排序
       Likes: 最多按讚
       Name: 名稱排序
       Newest: 最新建立
+      Active: 最近活躍
     Server:
       All: 所有伺服器
       Current: ' &a(目前分流)'
@@ -467,6 +545,7 @@ Language:
       Owner: '&7擁有者：&f%1'
       LastSeen: '&7上次上線：%1'
       OriginalLastSeen: '&7原領主上次上線：%1'
+      SharedBadge: '&b★ 朋友已授權給你 &7（可傳送／可收藏）'
       PermanentProtected: '&b★ 永久保存 &7（永不自動暫管）'
       FlagHiddenState: '&7公開清單隱藏（hidden）：%1'
       Server: '&7伺服器：&b%1%2'
@@ -487,6 +566,20 @@ Language:
       ClickShiftLike: '&eShift+右鍵：&f按讚'
       ClickShiftUnlike: '&eShift+右鍵：&f取消按讚'
     Button:
+      TpOnly:
+        Name: '&b只看可傳送領地：%1'
+        'On': '&a開啟'
+        'Off': '&7關閉'
+        Lore:
+        - '&7開啟時，「全服公開」只會列出'
+        - '&7你有權限傳送（tp）過去的領地。'
+        - '&e點擊：&f切換只看可傳送篩選'
+      Search:
+        Name: '&e搜尋領地'
+        Current: '&7目前關鍵字：&b%1'
+        Lore:
+        - '&e左鍵點擊：&f依領地名稱／別名／地主／描述搜尋'
+        - '&e右鍵點擊：&c清除搜尋關鍵字'
       Filter:
         Name: '&e篩選模式：&6%1'
         Lore:
@@ -595,25 +688,81 @@ Language:
     Members:
       Title: '&d成員權限：&f%1 &8(%2/%3)'
       OnlineTitle: '&d選擇線上玩家：&f%1 &8(%2/%3)'
-      EmptyName: '&7尚未設定任何成員權限'
+      Filter:
+        All: 全部成員
+        Trusted: 已授權成員
+        Blocked: 黑名單封鎖
+      Role:
+        Admin: '&6[領地協管]'
+        Trusted: '&a[信任好友]'
+        Builder: '&b[建築夥伴]'
+        Neighbor: '&3[貼鄰好友]'
+        Visitor: '&e[參觀訪客]'
+        Blocked: '&c[已封鎖]'
+        Custom: '&7[自訂權限]'
+      RoleLine: '&7目前角色：%1'
+      FlagCounts: '&7權限統計：&a+%1 允許 &8/ &c-%2 禁止'
+      EmptyName: '&7沒有符合的成員'
       EmptyLore:
-      - '&7請使用下方按鈕新增玩家，'
-      - '&7並設定他的個人領地權限。'
+      - '&7請使用右上角按鈕新增玩家，'
+      - '&7並套用角色範本或設定個人權限。'
       FlagsLabel: '&7目前旗標：%1'
+      ClickManage: '&e左鍵點擊：&6開啟角色範本與成員管理'
+      ClickDirectPset: '&eShift+左鍵：&b直接進分類旗標（/res pset）微調'
       ClickEdit: '&e左鍵點擊：&6開啟個人旗標介面'
       ClickRemoveAll: '&eShift+右鍵：&c清除這個玩家所有旗標'
       AddChatName: '&a新增成員（輸入名稱）'
       AddChatLore:
       - '&7點擊後於聊天欄輸入玩家名稱，'
-      - '&7即可開啟這個玩家的個人權限介面。'
+      - '&7即可開啟他的角色範本與權限介面。'
       OnlineBtnName: '&b從線上玩家選擇'
       OnlineBtnLore:
       - '&7從目前線上玩家清單直接點擊，'
-      - '&7快速設定他的個人權限。'
+      - '&7快速套用角色或設定個人權限。'
       ShowMembersName: '&d返回已設定成員清單'
-      OnlineClick: '&e點擊：&6設定此玩家個人旗標'
+      OnlineClick: '&e點擊：&6設定此玩家角色與權限'
       NoOnline: '&7目前沒有其他線上玩家'
       Removed: '&a(´-ω-`) 已把 &e%1 &a在領地 &e%2 &a的個人權限全部清掉了。'
+      Detail:
+        Title: '&d成員設定：&e%1 &8(%2)'
+        FineTuneName: '&6精細調整個人旗標（/res pset）'
+        FineTuneLore:
+        - '&7開啟分類／搜尋版 /res pset 介面，'
+        - '&7逐項微調這個玩家的每個權限。'
+        MirrorName: '&b複製其他成員權限'
+        MirrorLore:
+        - '&7把另一位成員的權限設定直接複製過來'
+        - '&8（等同 /res pmirror）。'
+      Mirror:
+        Title: '&b選擇複製來源 -> &e%1 &8(%2/%3)'
+        EmptyName: '&7目前沒有其他已設定權限的成員可複製'
+        Click: '&e點擊：&b將 &f%1 &b的權限複製過來'
+        Applied: '&a(๑•̀ㅂ•́)و✧ 已將 &e%1 &a的權限完整複製給 &e%2 &a（領地：&6%3&a）！'
+      Preset:
+        TrustedName: '&a信任好友'
+        TrustedLore:
+        - '&7給予完整朋友權限（等同 /res padd）'
+        - '&8包含建築、箱子、使用、傳送與移動。'
+        VisitorName: '&e參觀訪客'
+        VisitorLore:
+        - '&7允許移動、傳送、互動與開門，'
+        - '&8同時保護箱子與方塊不被亂動。'
+        AdminName: '&6領地協管'
+        AdminLore:
+        - '&7完整信任權限 ＋ admin 管理權，'
+        - '&8可協助管理成員與子領地。'
+        NeighborName: '&3貼鄰好友'
+        NeighborLore:
+        - '&7授權 neighbor=true，'
+        - '&8讓他可以緊貼你的領地邊界建領地。'
+        BlockedName: '&c黑名單封鎖'
+        BlockedLore:
+        - '&7禁止移動、傳送、建築、開箱與使用，'
+        - '&8且不會出現在對方的「授權給我」清單。'
+        ClearName: '&f清空個人權限'
+        ClearLore:
+        - '&7移除這名玩家的所有個人旗標設定。'
+        Applied: '&a(๑•̀ㅂ•́)و✧ 已為 &b%2 &a套用「&e%1&a」角色（領地：&6%3&a）！'
     Delete:
       Title: '&4確認刪除領地：&c%1'
       ConfirmName: '&c&l確認刪除'
@@ -624,6 +773,7 @@ Language:
       CancelLore:
       - '&7保留這個領地並回到上一頁。'
     Msg:
+      BrowserSearchPrompt: '&a請在聊天欄輸入要搜尋的領地關鍵字（輸入 &ccancel &a取消或 &eclear &a清除）：'
       Pinned: '&a(๑•̀ㅂ•́)و✧ 已收藏並置頂領地 &e%1&a！'
       Unpinned: '&7(´-ω-`) 已取消收藏領地 &e%1&7。'
       Liked: '&a(๑•̀ㅂ•́)و✧ 已幫領地 &e%1 &a按讚！'
@@ -1390,11 +1540,11 @@ CommandHelp:
           Description: 為某個組設定領地的特定權限
         list:
           Info:
-          - '&e用法：&6/res list <玩家名稱> <頁數> <世界名稱>'
-          - '&e列出指定玩家擁有的所有領地（除了隱藏領地）'
-          - '&e如果顯示自己的領地，隱藏領地也會被顯示'
-          - '&e如果要列出所有玩家的領地，請使用指令 &6/res listall'
-          Description: 顯示領地列表
+          - '&e用法：&6/res list [text|gui|batch|shared] <玩家名稱> <頁數> <世界名稱>'
+          - '&e開啟領地瀏覽 GUI（加 text 則顯示文字清單），或用 &6/res list shared &e查看朋友授權給你的領地（含 hidden 領地）'
+          - '&e支援查詢 &6server_unclaimed &e暫管領地與被暫管原領主的 ID'
+          - '&e管理員可用 &6/res list batch &e進行批量旗標設定'
+          Description: 顯示領地列表或朋友授權清單
         version:
           Info:
           - '&e用法：&6/res version'
@@ -2654,8 +2804,8 @@ CommandHelp:
           Description: 鏡像複製玩家權限
         gui:
           Info:
-          - '&e用法：&6/res gui [all|mine|pinned|manage|alias|desc|icon|toggle]'
-          - 開啟領地清單與管理 GUI，支援跨服領地瀏覽、收藏、按讚與點擊傳送。
+          - '&e用法：&6/res gui [all|mine|shared|pinned|batch|manage|alias|desc|icon|toggle]'
+          - 開啟領地清單與管理 GUI，支援授權領地瀏覽、關鍵字搜尋、只看可傳送篩選、跨服收藏與點擊傳送。
           Description: 開啟領地瀏覽與管理介面
         migrate:
           Info:

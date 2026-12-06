@@ -48,19 +48,19 @@ public class listall implements cmd {
             }
             if (guiEnabled && (forceGui || plugin.getConfigManager().isResidenceGuiOpenOnListCommand())) {
                 if (filteredArgs.isEmpty()) {
-                    plugin.getResidenceListGui().openBrowser(player, FilterMode.ALL, SortMode.DEFAULT, null, resadmin, 1);
+                    plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.ALL, null, resadmin, 1);
                     return true;
                 }
                 if (filteredArgs.size() == 1) {
                     try {
                         int guiPage = Math.max(1, Integer.parseInt(filteredArgs.get(0)));
-                        plugin.getResidenceListGui().openBrowser(player, FilterMode.ALL, SortMode.DEFAULT, null, resadmin, guiPage);
+                        plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.ALL, null, resadmin, guiPage);
                         return true;
                     } catch (NumberFormatException ignored) {
                     }
                 }
                 if (forceGui) {
-                    plugin.getResidenceListGui().openBrowser(player, FilterMode.ALL, SortMode.DEFAULT, null, resadmin, 1);
+                    plugin.getResidenceListGui().openBrowserWithPrefs(player, FilterMode.ALL, null, resadmin, 1);
                     return true;
                 }
             }

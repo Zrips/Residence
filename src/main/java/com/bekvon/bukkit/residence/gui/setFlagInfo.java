@@ -45,20 +45,50 @@ public class setFlagInfo {
     private LinkedHashMap<Flags, List<String>> description = new LinkedHashMap<Flags, List<String>>();
     private List<CMIGuiButton> buttons = new ArrayList<CMIGuiButton>();
     private boolean admin = false;
+    private FlagCategory category = FlagCategory.CORE;
+    private String searchQuery = null;
+    private Runnable onRefreshRequired = null;
 
     public setFlagInfo(ClaimedResidence residence, Player player, boolean admin) {
-        this.residence = residence;
-        this.player = player;
-        this.admin = admin;
-        fillFlagDescriptions();
+        this(residence, player, null, admin, FlagCategory.CORE, null);
     }
 
     public setFlagInfo(ClaimedResidence residence, Player player, UUID targetPlayer, boolean admin) {
+        this(residence, player, targetPlayer, admin, FlagCategory.CORE, null);
+    }
+
+    public setFlagInfo(ClaimedResidence residence, Player player, UUID targetPlayer, boolean admin, FlagCategory category, String searchQuery) {
         this.residence = residence;
         this.player = player;
         this.targetPlayer = targetPlayer;
         this.admin = admin;
+        this.category = category == null ? FlagCategory.CORE : category;
+        this.searchQuery = (searchQuery == null || searchQuery.trim().isEmpty()) ? null : searchQuery.trim();
         fillFlagDescriptions();
+    }
+
+    public FlagCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(FlagCategory category) {
+        this.category = category == null ? FlagCategory.CORE : category;
+    }
+
+    public String getSearchQuery() {
+        return searchQuery;
+    }
+
+    public void setSearchQuery(String searchQuery) {
+        this.searchQuery = (searchQuery == null || searchQuery.trim().isEmpty()) ? null : searchQuery.trim();
+    }
+
+    public void setOnRefreshRequired(Runnable onRefreshRequired) {
+        this.onRefreshRequired = onRefreshRequired;
+    }
+
+    public UUID getTargetPlayer() {
+        return targetPlayer;
     }
 
     public void setAdmin(boolean state) {
@@ -154,36 +184,52 @@ public class setFlagInfo {
 
         int i = 0;
         for (Entry<String, Object> one : permMap.entrySet()) {
-            i = i > 44 ? 0 : i;
+            String key = one.getKey();
+            Flags flagEnum = Flags.getFlag(key);
+            boolean modified = resFlags.containsKey(key);
+            if (!FlagCategory.matchesCategory(this.category, key, modified))
+                continue;
+            if (!FlagCategory.matchesSearch(flagEnum, key, this.searchQuery))
+                continue;
 
-            CMIGuiButton button = new CMIGuiButton(i, updateLook(one.getKey())) {
+            int slot = 9 + (i % 36);
+
+            CMIGuiButton button = new CMIGuiButton(slot, updateLook(key)) {
                 @Override
                 public void click(GUIClickType type) {
-                    String command = "true";
+                    if (!admin && !com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm.command_$1.hasPermission(player, "set")) {
+                        lm.General_NoPermission.sendMessage(player);
+                        return;
+                    }
+                    FlagState targetState = FlagState.TRUE;
                     switch (type) {
                     case Left:
                         break;
                     case Right:
-                        command = "false";
+                        targetState = FlagState.FALSE;
                         break;
                     case RightShift:
                     case LeftShift:
                     case MiddleMouse:
-                        command = "remove";
+                        targetState = FlagState.NEITHER;
                         break;
                     default:
                         break;
                     }
 
-                    Bukkit.dispatchCommand(player, cmdPrefix + " set " + residence.getName() + " " + one.getKey() + " " + command);
-                    if (Residence.getInstance().getConfigManager().isConsoleLogsShowFlagChanges())
-                        lm.consoleMessage(player.getName() + " issued server command: /" + cmdPrefix + " set " + residence.getName() + " " + one.getKey() + " " + command);
+                    boolean changed = residence.getPermissions().setFlag(player, key, targetState, admin, false);
+                    if (changed && Residence.getInstance().getConfigManager().isConsoleLogsShowFlagChanges())
+                        lm.consoleMessage(player.getName() + " issued server command: /" + cmdPrefix + " set " + residence.getName() + " " + key + " " + targetState.getName());
+                    if (changed && category == FlagCategory.MODIFIED && targetState == FlagState.NEITHER && onRefreshRequired != null) {
+                        onRefreshRequired.run();
+                        return;
+                    }
                     updateLooks();
                 }
 
                 @Override
                 public void updateLooks() {
-                    this.setItem(updateLook(one.getKey()));
+                    this.setItem(updateLook(key));
                     hideItemFlags();
                     this.update();
                 }
@@ -244,43 +290,59 @@ public class setFlagInfo {
             permMap.put(one.getKey(), one.getValue());
         }
 
+        buttons.clear();
+        Map<String, Boolean> explicitPlayerFlags = targetPlayer != null ? residence.getPermissions().getPlayerFlags(targetPlayer) : null;
         String targetPlayerName = targetPlayer == null ? "" : " " + targetPlayer;
         String cmdPrefix = admin ? "resadmin" : "res";
 
         int i = 0;
         for (Entry<String, Object> one : permMap.entrySet()) {
+            String key = one.getKey();
+            Flags flagEnum = Flags.getFlag(key);
+            boolean modified = explicitPlayerFlags != null && explicitPlayerFlags.containsKey(key);
+            if (!FlagCategory.matchesCategory(this.category, key, modified))
+                continue;
+            if (!FlagCategory.matchesSearch(flagEnum, key, this.searchQuery))
+                continue;
 
-            i = i > 44 ? 0 : i;
+            int slot = 9 + (i % 36);
 
-            CMIGuiButton button = new CMIGuiButton(i, updateLook(one.getKey())) {
+            CMIGuiButton button = new CMIGuiButton(slot, updateLook(key)) {
                 @Override
                 public void click(GUIClickType type) {
-                    String command = "true";
+                    if (!admin && !com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm.command_$1.hasPermission(player, "pset")) {
+                        lm.General_NoPermission.sendMessage(player);
+                        return;
+                    }
+                    FlagState targetState = FlagState.TRUE;
                     switch (type) {
                     case Left:
                         break;
                     case Right:
-                        command = "false";
+                        targetState = FlagState.FALSE;
                         break;
                     case RightShift:
                     case LeftShift:
                     case MiddleMouse:
-                        command = "remove";
+                        targetState = FlagState.NEITHER;
                         break;
                     default:
                         break;
                     }
 
-                    Bukkit.dispatchCommand(player, cmdPrefix + " pset " + residence.getName() + targetPlayerName + " " + one.getKey() + " " + command);
-                    if (Residence.getInstance().getConfigManager().isConsoleLogsShowFlagChanges())
-                        lm.consoleMessage(player.getName() + " issued server command: /" + cmdPrefix + " pset " + residence.getName() + targetPlayerName + " " + one
-                                .getKey() + " " + command);
+                    boolean changed = residence.getPermissions().setPlayerFlag(player, targetPlayer, key, targetState, admin, false);
+                    if (changed && Residence.getInstance().getConfigManager().isConsoleLogsShowFlagChanges())
+                        lm.consoleMessage(player.getName() + " issued server command: /" + cmdPrefix + " pset " + residence.getName() + targetPlayerName + " " + key + " " + targetState.getName());
+                    if (changed && category == FlagCategory.MODIFIED && targetState == FlagState.NEITHER && onRefreshRequired != null) {
+                        onRefreshRequired.run();
+                        return;
+                    }
                     updateLooks();
                 }
 
                 @Override
                 public void updateLooks() {
-                    this.setItem(updateLook(one.getKey()));
+                    this.setItem(updateLook(key));
                     hideItemFlags();
                     this.update();
                 }

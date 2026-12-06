@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 import com.bekvon.bukkit.residence.Residence;
+import com.bekvon.bukkit.residence.gui.ResidenceListGui.SortMode;
 import com.bekvon.bukkit.residence.persistance.YMLSaveHelper;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager.SocialState;
@@ -30,13 +31,22 @@ public class ResidenceGuiMetaManager {
         private final Map<String, ResidenceGuiMetadata> metadata;
         private final Map<UUID, Map<String, SocialState>> social;
         private final Map<String, Integer> likeCounts;
+        private final Map<UUID, PlayerGuiPrefs> playerPrefs;
 
         public YamlGuiData(Map<String, ResidenceGuiMetadata> metadata,
                 Map<UUID, Map<String, SocialState>> social,
                 Map<String, Integer> likeCounts) {
+            this(metadata, social, likeCounts, new ConcurrentHashMap<>());
+        }
+
+        public YamlGuiData(Map<String, ResidenceGuiMetadata> metadata,
+                Map<UUID, Map<String, SocialState>> social,
+                Map<String, Integer> likeCounts,
+                Map<UUID, PlayerGuiPrefs> playerPrefs) {
             this.metadata = metadata;
             this.social = social;
             this.likeCounts = likeCounts;
+            this.playerPrefs = playerPrefs;
         }
 
         public Map<String, ResidenceGuiMetadata> getMetadata() {
@@ -51,8 +61,12 @@ public class ResidenceGuiMetaManager {
             return likeCounts;
         }
 
+        public Map<UUID, PlayerGuiPrefs> getPlayerPrefs() {
+            return playerPrefs;
+        }
+
         public boolean isEmpty() {
-            return metadata.isEmpty() && social.isEmpty();
+            return metadata.isEmpty() && social.isEmpty() && playerPrefs.isEmpty();
         }
     }
 
@@ -60,6 +74,7 @@ public class ResidenceGuiMetaManager {
     private volatile Map<String, ResidenceGuiMetadata> metadataMap = new ConcurrentHashMap<>();
     private volatile Map<UUID, Map<String, SocialState>> socialMap = new ConcurrentHashMap<>();
     private volatile Map<String, Integer> likeCounts = new ConcurrentHashMap<>();
+    private volatile Map<UUID, PlayerGuiPrefs> playerPrefsMap = new ConcurrentHashMap<>();
     private volatile YamlGuiData yamlFallbackData = null;
 
     public ResidenceGuiMetaManager(Residence plugin) {
@@ -125,10 +140,12 @@ public class ResidenceGuiMetaManager {
             Map<String, ResidenceGuiMetadata> loadedMeta = db.loadAllGuiMetadata();
             Map<UUID, Map<String, SocialState>> loadedSocial = db.loadAllSocialStates();
             Map<String, Integer> loadedLikes = db.loadLikeCounts();
+            Map<UUID, PlayerGuiPrefs> loadedPrefs = db.loadAllPlayerGuiPrefs();
 
             Map<String, ResidenceGuiMetadata> nextMeta = new ConcurrentHashMap<>();
             Map<UUID, Map<String, SocialState>> nextSocial = new ConcurrentHashMap<>();
             Map<String, Integer> nextLikes = new ConcurrentHashMap<>();
+            Map<UUID, PlayerGuiPrefs> nextPrefs = new ConcurrentHashMap<>();
 
             YamlGuiData fallback = this.yamlFallbackData;
             if (fallback != null && !fallback.isEmpty()) {
@@ -136,11 +153,21 @@ public class ResidenceGuiMetaManager {
                 for (Entry<UUID, Map<String, SocialState>> e : fallback.getSocial().entrySet()) {
                     nextSocial.put(e.getKey(), new ConcurrentHashMap<>(e.getValue()));
                 }
+                nextPrefs.putAll(fallback.getPlayerPrefs());
             }
 
             nextMeta.putAll(loadedMeta);
             for (Entry<UUID, Map<String, SocialState>> e : loadedSocial.entrySet()) {
                 nextSocial.computeIfAbsent(e.getKey(), k -> new ConcurrentHashMap<>()).putAll(e.getValue());
+            }
+            nextPrefs.putAll(loadedPrefs);
+            for (Entry<UUID, PlayerGuiPrefs> cur : this.playerPrefsMap.entrySet()) {
+                if (cur.getValue() == null)
+                    continue;
+                PlayerGuiPrefs dbVal = nextPrefs.get(cur.getKey());
+                if (dbVal == null || cur.getValue().getUpdatedAt() > dbVal.getUpdatedAt()) {
+                    nextPrefs.put(cur.getKey(), cur.getValue());
+                }
             }
 
             if (fallback != null && !fallback.isEmpty()) {
@@ -158,6 +185,7 @@ public class ResidenceGuiMetaManager {
             this.metadataMap = nextMeta;
             this.socialMap = nextSocial;
             this.likeCounts = nextLikes;
+            this.playerPrefsMap = nextPrefs;
             return true;
         } catch (SQLException ex) {
             plugin.getLogger().log(Level.WARNING, "Failed to refresh GUI metadata from database", ex);
@@ -237,17 +265,18 @@ public class ResidenceGuiMetaManager {
         Map<String, ResidenceGuiMetadata> nextMeta = new ConcurrentHashMap<>();
         Map<UUID, Map<String, SocialState>> nextSocial = new ConcurrentHashMap<>();
         Map<String, Integer> nextLikes = new ConcurrentHashMap<>();
+        Map<UUID, PlayerGuiPrefs> nextPrefs = new ConcurrentHashMap<>();
 
         File file = getYamlFile();
         if (!file.isFile() || file.length() == 0) {
-            return new YamlGuiData(nextMeta, nextSocial, nextLikes);
+            return new YamlGuiData(nextMeta, nextSocial, nextLikes, nextPrefs);
         }
         try {
             YMLSaveHelper yml = new YMLSaveHelper(file);
             yml.load();
             Map<String, Object> root = yml.getRoot();
             if (root == null) {
-                return new YamlGuiData(nextMeta, nextSocial, nextLikes);
+                return new YamlGuiData(nextMeta, nextSocial, nextLikes, nextPrefs);
             }
 
             Object metaObj = root.get("Metadata");
@@ -298,10 +327,30 @@ public class ResidenceGuiMetaManager {
                     }
                 }
             }
+
+            Object prefsObj = root.get("PlayerPrefs");
+            if (prefsObj instanceof Map) {
+                Map<String, Object> prefsSection = (Map<String, Object>) prefsObj;
+                for (Entry<String, Object> pEntry : prefsSection.entrySet()) {
+                    UUID uuid;
+                    try {
+                        uuid = UUID.fromString(pEntry.getKey());
+                    } catch (IllegalArgumentException ex) {
+                        continue;
+                    }
+                    if (!(pEntry.getValue() instanceof Map))
+                        continue;
+                    Map<String, Object> vals = (Map<String, Object>) pEntry.getValue();
+                    boolean tpOnly = !(vals.get("TpOnly") instanceof Boolean) || (Boolean) vals.get("TpOnly");
+                    SortMode sortMode = PlayerGuiPrefs.parseSortMode(vals.get("SortMode") instanceof String ? (String) vals.get("SortMode") : null);
+                    FlagCategory flagCat = PlayerGuiPrefs.parseFlagCategory(vals.get("FlagCategory") instanceof String ? (String) vals.get("FlagCategory") : null);
+                    nextPrefs.put(uuid, new PlayerGuiPrefs(tpOnly, sortMode, flagCat));
+                }
+            }
         } catch (Exception ex) {
             plugin.getLogger().log(Level.WARNING, "Failed to load Save/" + YAML_FILE_NAME, ex);
         }
-        return new YamlGuiData(nextMeta, nextSocial, nextLikes);
+        return new YamlGuiData(nextMeta, nextSocial, nextLikes, nextPrefs);
     }
 
     private void loadYaml() {
@@ -309,6 +358,7 @@ public class ResidenceGuiMetaManager {
         this.metadataMap = data.getMetadata();
         this.socialMap = data.getSocial();
         this.likeCounts = data.getLikeCounts();
+        this.playerPrefsMap = data.getPlayerPrefs();
     }
 
     public synchronized void saveYaml() {
@@ -351,6 +401,19 @@ public class ResidenceGuiMetaManager {
                 socialSection.put(pEntry.getKey().toString(), resEntries);
         }
         root.put("Social", socialSection);
+
+        Map<String, Object> prefsSection = new LinkedHashMap<>();
+        for (Entry<UUID, PlayerGuiPrefs> pEntry : playerPrefsMap.entrySet()) {
+            PlayerGuiPrefs prefs = pEntry.getValue();
+            if (prefs == null)
+                continue;
+            Map<String, Object> vals = new LinkedHashMap<>();
+            vals.put("TpOnly", prefs.isTpOnly());
+            vals.put("SortMode", prefs.getSortMode().name());
+            vals.put("FlagCategory", prefs.getFlagCategory().name());
+            prefsSection.put(pEntry.getKey().toString(), vals);
+        }
+        root.put("PlayerPrefs", prefsSection);
 
         try {
             Path target = file.toPath();
@@ -501,6 +564,48 @@ public class ResidenceGuiMetaManager {
                     }
                 } catch (SQLException ex) {
                     plugin.getLogger().log(Level.WARNING, "Failed to save GUI social state to database", ex);
+                }
+            });
+        } else {
+            org.bukkit.Bukkit.getAsyncScheduler().runNow(plugin, task -> saveYaml());
+        }
+    }
+
+    public PlayerGuiPrefs getPlayerPrefs(UUID playerUuid) {
+        if (playerUuid == null)
+            return PlayerGuiPrefs.defaults();
+        PlayerGuiPrefs prefs = playerPrefsMap.get(playerUuid);
+        return prefs == null ? PlayerGuiPrefs.defaults() : prefs;
+    }
+
+    public void updateBrowserPrefs(UUID playerUuid, boolean tpOnly, SortMode sortMode) {
+        if (playerUuid == null)
+            return;
+        PlayerGuiPrefs updated = playerPrefsMap.compute(playerUuid, (k, prev) -> {
+            PlayerGuiPrefs base = prev == null ? PlayerGuiPrefs.defaults() : prev;
+            return base.withBrowserPrefs(tpOnly, sortMode);
+        });
+        persistPlayerPrefs(playerUuid, updated);
+    }
+
+    public void updateFlagCategory(UUID playerUuid, FlagCategory category) {
+        if (playerUuid == null || category == null)
+            return;
+        PlayerGuiPrefs updated = playerPrefsMap.compute(playerUuid, (k, prev) -> {
+            PlayerGuiPrefs base = prev == null ? PlayerGuiPrefs.defaults() : prev;
+            return base.withFlagCategory(category);
+        });
+        persistPlayerPrefs(playerUuid, updated);
+    }
+
+    private void persistPlayerPrefs(UUID playerUuid, PlayerGuiPrefs prefs) {
+        DatabaseStorageManager db = plugin.getDatabaseStorageManager();
+        if (db != null && db.isInitialized()) {
+            org.bukkit.Bukkit.getAsyncScheduler().runNow(plugin, task -> {
+                try {
+                    db.upsertPlayerGuiPrefs(playerUuid, prefs);
+                } catch (SQLException ex) {
+                    plugin.getLogger().log(Level.WARNING, "Failed to save player GUI preferences to database", ex);
                 }
             });
         } else {
