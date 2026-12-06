@@ -21,6 +21,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.bekvon.bukkit.residence.ConfigManager;
 import com.bekvon.bukkit.residence.containers.Flags;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.crossserver.RemoteResidenceEntry;
@@ -406,5 +407,22 @@ class GuiUpgradeE2ETest {
         assertEquals(1, ordered.size());
         assertFalse(ordered.get(0).isLocal());
         assertEquals("Town", ordered.get(0).getRemote().getResName());
+    }
+
+    @Test
+    void bankFlagAutomaticallyHidesWhenBankDisabled() {
+        try {
+            ConfigManager.applyGlobalFlagStates(Collections.emptySet(), false);
+            assertFalse(Flags.bank.isGlobalyEnabled());
+            assertTrue(Flags.build.isGlobalyEnabled());
+
+            ConfigManager.applyGlobalFlagStates(Collections.emptySet(), true);
+            assertTrue(Flags.bank.isGlobalyEnabled());
+
+            ConfigManager.applyGlobalFlagStates(Collections.singleton(Flags.bank), true);
+            assertFalse(Flags.bank.isGlobalyEnabled());
+        } finally {
+            ConfigManager.applyGlobalFlagStates(Collections.emptySet(), true);
+        }
     }
 }

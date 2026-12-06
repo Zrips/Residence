@@ -8,6 +8,7 @@ import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -283,6 +284,7 @@ public class ConfigManager {
     // Global chat
 
     private Residence plugin;
+    private Set<Flags> yamlDisabledFlags = new HashSet<Flags>();
 
     public ConfigManager(Residence plugin) {
         this.plugin = plugin;
@@ -1459,27 +1461,44 @@ public class ConfigManager {
         auctionDiscordChannel = c.get("Auction.Discord.Channel", "auction");
 
         c.save();
+        applyGlobalFlagStates();
+    }
+
+    public static void applyGlobalFlagStates(Collection<Flags> yamlDisabledFlags, boolean bankEnabled) {
+        for (Flags one : Flags.values()) {
+            one.setGlobalyEnabled(true);
+        }
+        if (yamlDisabledFlags != null) {
+            for (Flags disabled : yamlDisabledFlags) {
+                if (disabled != null) {
+                    disabled.setGlobalyEnabled(false);
+                }
+            }
+        }
+        if (!bankEnabled) {
+            Flags.bank.setGlobalyEnabled(false);
+        }
+    }
+
+    public void applyGlobalFlagStates() {
+        applyGlobalFlagStates(this.yamlDisabledFlags, this.isBankEnabled());
     }
 
     public void loadFlags() {
         FileConfiguration flags = YamlConfiguration.loadConfiguration(new File(plugin.dataFolder, "flags.yml"));
 
+        Set<Flags> nextDisabled = new HashSet<Flags>();
         if (flags.isList("Global.TotalFlagDisabling")) {
             List<String> globalDisable = flags.getStringList("Global.TotalFlagDisabling");
-
-            // Re enabling all of them before loading flags file
-            for (Flags one : Flags.values()) {
-                one.setGlobalyEnabled(true);
-            }
-
             for (String fl : globalDisable) {
                 Flags flag = Flags.getFlag(fl);
-                if (flag == null) {
-                    continue;
+                if (flag != null) {
+                    nextDisabled.add(flag);
                 }
-                flag.setGlobalyEnabled(false);
             }
         }
+        this.yamlDisabledFlags = nextDisabled;
+        applyGlobalFlagStates();
 
         globalCreatorDefaults = FlagPermissions.parseFromConfigNode("CreatorDefault", flags.getConfigurationSection("Global"));
         globalRentedDefaults = FlagPermissions.parseFromConfigNode("RentedDefault", flags.getConfigurationSection("Global"));

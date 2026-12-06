@@ -153,6 +153,8 @@ public class HelpEntry {
                     String flagName = entry.getName();
                     Flags flag = Flags.getFlag(entry.getName());
                     if (flag != null) {
+                        if (!flag.isGlobalyEnabled())
+                            continue;
                         flagName = flag.getName();
                     } else {
                         ConfigurationSection customLocale = Residence.getInstance().getLocaleManager().getFlagLocale(flagName);
