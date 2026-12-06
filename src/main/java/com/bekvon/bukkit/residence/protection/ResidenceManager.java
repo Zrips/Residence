@@ -72,6 +72,7 @@ public class ResidenceManager implements ResidenceInterface {
     protected ConcurrentHashMap<UUID, ClaimedResidence> residencesByUUID;
 
     protected Map<String, Map<ChunkRef, List<ClaimedResidence>>> chunkResidences;
+    private volatile Map<String, ChunkResidenceGrid> fastChunkIndex = Collections.emptyMap();
     private final ReentrantReadWriteLock chunkIndexLock = new ReentrantReadWriteLock();
 
     protected List<ClaimedResidence> shops = new ArrayList<ClaimedResidence>();
@@ -102,46 +103,33 @@ public class ResidenceManager implements ResidenceInterface {
         return getByLoc(player.getLocation());
     }
 
+    public @Nullable ClaimedResidence getByLoc(@Nullable String worldName, int bx, int by, int bz) {
+        if (worldName == null)
+            return null;
+        ChunkResidenceGrid grid = fastChunkIndex.get(worldName);
+        if (grid == null)
+            return null;
+        ClaimedResidence[] arr = grid.get(bx >> 4, bz >> 4);
+        if (arr == null)
+            return null;
+        for (int i = 0; i < arr.length; i++) {
+            ClaimedResidence residence = arr[i];
+            if (residence == null || !residence.containsOwnBlock(bx, by, bz))
+                continue;
+            ClaimedResidence subres = residence.getSubzoneByBlock(bx, by, bz);
+            return subres == null ? residence : subres;
+        }
+        return null;
+    }
+
     @Override
     public @Nullable ClaimedResidence getByLoc(@Nullable Location loc) {
-        chunkIndexLock.readLock().lock();
-        try {
-            if (loc == null)
-                return null;
-
-            World world = loc.getWorld();
-
-            if (world == null)
-                return null;
-
-            String worldName = world.getName();
-
-            if (worldName == null)
-                return null;
-
-            Map<ChunkRef, List<ClaimedResidence>> ChunkMap = chunkResidences.get(worldName);
-
-            if (ChunkMap == null)
-                return null;
-
-            List<ClaimedResidence> residences = ChunkMap.get(new ChunkRef(loc));
-
-            if (residences == null)
-                return null;
-
-            for (ClaimedResidence residence : residences) {
-                if (residence == null)
-                    continue;
-                if (!residence.containsLoc(loc))
-                    continue;
-
-                ClaimedResidence subres = residence.getSubzoneByLoc(loc);
-                return subres == null ? residence : subres;
-            }
+        if (loc == null)
             return null;
-        } finally {
-            chunkIndexLock.readLock().unlock();
-        }
+        World world = loc.getWorld();
+        if (world == null)
+            return null;
+        return getByLoc(world.getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
     }
 
     public List<ClaimedResidence> getByChunk(Chunk chunk) {
@@ -1601,6 +1589,7 @@ public class ResidenceManager implements ResidenceInterface {
                     chunkIndexLock.writeLock().lock();
                     try {
                         chunkResidences.put(worldName, loadedChunks);
+                        rebuildFastChunkGridForWorld(worldName);
                     } finally {
                         chunkIndexLock.writeLock().unlock();
                     }
@@ -2075,10 +2064,26 @@ public class ResidenceManager implements ResidenceInterface {
         removeChunkList(res);
     }
 
+    private void rebuildFastChunkGridForWorld(String worldName) {
+        if (worldName == null)
+            return;
+        Map<String, ChunkResidenceGrid> next = new HashMap<>(this.fastChunkIndex);
+        Map<ChunkRef, List<ClaimedResidence>> worldChunks = chunkResidences.get(worldName);
+        if (worldChunks == null || worldChunks.isEmpty()) {
+            next.remove(worldName);
+        } else {
+            next.put(worldName, ChunkResidenceGrid.fromChunkMap(worldChunks));
+        }
+        this.fastChunkIndex = Collections.unmodifiableMap(next);
+    }
+
     public void removeChunkList(ClaimedResidence res) {
         chunkIndexLock.writeLock().lock();
         try {
             removeChunkListInternal(res);
+            if (res != null && res.getPermissions() != null) {
+                rebuildFastChunkGridForWorld(res.getPermissions().getWorldName());
+            }
         } finally {
             chunkIndexLock.writeLock().unlock();
         }
@@ -2146,6 +2151,7 @@ public class ResidenceManager implements ResidenceInterface {
                 if (!resList.contains(res))
                     resList.add(res);
             }
+            rebuildFastChunkGridForWorld(world);
         } finally {
             chunkIndexLock.writeLock().unlock();
         }

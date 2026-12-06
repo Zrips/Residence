@@ -1,6 +1,10 @@
 package com.bekvon.bukkit.residence.containers;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import net.Zrips.CMILib.Items.CMIMaterial;
@@ -49,6 +53,8 @@ public enum Flags {
     damage(CMIMaterial.GOLDEN_SWORD, FlagMode.Residence, "Allow or deny damage to players and tamed animals", false),
     decay(CMIMaterial.OAK_LEAVES, FlagMode.Residence, "Allows or denys leave decay in the residence", true),
     destroy(CMIMaterial.END_STONE, FlagMode.Both, "Allows or denys only destruction of blocks, overrides the build flag", true),
+    dispense("dispense", CMIMaterial.DISPENSER, FlagMode.Residence, "Allows or denys dispensers, droppers, and crafters from firing", true),
+    dispense_cross("dispense-cross", CMIMaterial.DROPPER, FlagMode.Residence, "Allows or denys dispensers, droppers, and crafters from firing into or out of the residence across borders", true),
     dryup(CMIMaterial.BLUE_STAINED_GLASS_PANE, FlagMode.Residence, "Prevents land from drying up", true),
     diode(CMIMaterial.REPEATER, FlagMode.Both, "Allows or denys players to use redstone repeaters", true),
     door(CMIMaterial.OAK_DOOR, FlagMode.Both, "Allows or denys players to use doors and trapdoors", true),
@@ -76,6 +82,11 @@ public enum Flags {
     hotfloor(CMIMaterial.MAGMA_BLOCK, FlagMode.Residence, "Prevent damage from magma blocks", true),
     hidden(CMIMaterial.GLASS_PANE, FlagMode.Residence, "Hides residence from list or listall commands", false),
     hook(CMIMaterial.FISHING_ROD, FlagMode.Both, "Allows or denys fishing rod hooking entities", true),
+    hopper_pickup("hopper-pickup", CMIMaterial.HOPPER, FlagMode.Residence, "Allows or denys hoppers from picking up dropped items", true),
+    hopper_in("hopper-in", CMIMaterial.HOPPER, FlagMode.Residence, "Allows or denys hoppers from receiving or inserting items", true),
+    hopper_out("hopper-out", CMIMaterial.HOPPER, FlagMode.Residence, "Allows or denys hoppers from sending or pulling items out", true),
+    hopper_cross_in("hopper-cross-in", CMIMaterial.HOPPER, FlagMode.Residence, "Allows or denys hoppers from moving or picking up items into the residence across borders", true),
+    hopper_cross_out("hopper-cross-out", CMIMaterial.HOPPER, FlagMode.Residence, "Allows or denys hoppers from moving or picking up items out of the residence across borders", true),
     healing(CMIMaterial.POTION, FlagMode.Residence, "Setting to true makes the residence heal its occupants", true),
     iceform(CMIMaterial.ICE, FlagMode.Residence, "Prevents from ice forming", true),
     icemelt(CMIMaterial.ICE, FlagMode.Residence, "Prevents ice from melting", true),
@@ -91,6 +102,11 @@ public enum Flags {
     lever(CMIMaterial.LEVER, FlagMode.Both, "Allows or denys players to use levers", true),
     loom(CMIMaterial.LOOM, FlagMode.Both, "Allows or denys players to use looms", true),
     lunge(CMIMaterial.IRON_SPEAR, FlagMode.Both, "Allows or denys players to use lunge enchant", true),
+    minecart_pickup("minecart-pickup", CMIMaterial.HOPPER_MINECART, FlagMode.Residence, "Allows or denys hopper minecarts from picking up dropped items", true),
+    minecart_in("minecart-in", CMIMaterial.HOPPER_MINECART, FlagMode.Residence, "Allows or denys hopper minecarts from pulling or receiving items", true),
+    minecart_out("minecart-out", CMIMaterial.HOPPER_MINECART, FlagMode.Residence, "Allows or denys hopper minecarts from sending items out", true),
+    minecart_cross_in("minecart-cross-in", CMIMaterial.HOPPER_MINECART, FlagMode.Residence, "Allows or denys hopper minecarts from moving or picking up items into the residence across borders", true),
+    minecart_cross_out("minecart-cross-out", CMIMaterial.HOPPER_MINECART, FlagMode.Residence, "Allows or denys hopper minecarts from moving or picking up items out of the residence across borders", true),
     minecartsuction(CMIMaterial.HOPPER_MINECART, FlagMode.Residence, "Allow or deny derailed hopper minecarts from sucking items from containers", true),
     mobexpdrop(CMIMaterial.MELON_SEEDS, FlagMode.Residence, "Prevents mob droping exp on death", true),
     mobgriefing(CMIMaterial.BONE, FlagMode.Residence, "Allow or deny monster griefing (does not override block/entity-specific flags)", true),
@@ -167,6 +183,25 @@ public enum Flags {
     private boolean globalyEnabled = true;
     private Set<String> groups = null;
 
+    public static final Flags[] VALUES = values();
+    public static final int COUNT = VALUES.length;
+    private static volatile Map<String, Flags> LOOKUP_MAP = buildLookupMap();
+
+    private static Map<String, Flags> buildLookupMap() {
+        Map<String, Flags> map = new HashMap<>(VALUES.length * 3);
+        for (Flags f : VALUES) {
+            String k = f.toString().toLowerCase(Locale.ROOT);
+            map.putIfAbsent(k, f);
+        }
+        for (Flags f : VALUES) {
+            String tr = f.getTranslated();
+            if (tr != null && !tr.isEmpty()) {
+                map.putIfAbsent(tr.toLowerCase(Locale.ROOT), f);
+            }
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
     public static enum FlagMode {
         Player, Residence, Both
     }
@@ -213,13 +248,13 @@ public enum Flags {
     }
 
     public static Flags getFlag(String flag) {
-        for (Flags f : Flags.values()) {
-            if (f.toString().equalsIgnoreCase(flag))
-                return f;
-            if (f.getTranslated() != null && f.getTranslated().equalsIgnoreCase(flag))
-                return f;
-        }
-        return null;
+        if (flag == null)
+            return null;
+        Map<String, Flags> map = LOOKUP_MAP;
+        Flags direct = map.get(flag);
+        if (direct != null)
+            return direct;
+        return map.get(flag.toLowerCase(Locale.ROOT));
     }
 
     public boolean isGlobalyEnabled() {
@@ -236,6 +271,7 @@ public enum Flags {
 
     public void setTranslated(String translated) {
         this.translated = translated == null ? null : translated.replace(" ", "");
+        LOOKUP_MAP = buildLookupMap();
     }
 
     public CMIMaterial getIcon() {

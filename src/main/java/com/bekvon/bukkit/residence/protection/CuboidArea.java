@@ -81,10 +81,24 @@ public class CuboidArea {
         return (this.containsLoc(area.highPoints, area.getWorldName()) && this.containsLoc(area.lowPoints, area.getWorldName()));
     }
 
+    public boolean containsBlock(int bx, int by, int bz) {
+        Vector low = this.lowPoints;
+        Vector high = this.highPoints;
+        if (low == null || high == null)
+            return false;
+        return bx >= low.getBlockX() && bx <= high.getBlockX()
+                && bz >= low.getBlockZ() && bz <= high.getBlockZ()
+                && by >= low.getBlockY() && by <= high.getBlockY();
+    }
+
     public boolean containsLoc(Location loc) {
         if (loc == null)
             return false;
-        return containsLoc(loc.toVector(), loc.getWorld().getName());
+        World w = loc.getWorld();
+        if (w == null)
+            return false;
+        return containsBlock(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())
+                && w.getName().equals(worldName);
     }
 
     public boolean containsLoc(Vector loc, String world) {

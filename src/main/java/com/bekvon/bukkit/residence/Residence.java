@@ -1830,11 +1830,12 @@ public class Residence extends JavaPlugin {
     }
 
     public boolean isDisabledWorld(String worldName) {
-        if (getConfigManager().DisabledWorld) {
-            if (!getConfigManager().EnabledWorldsList.isEmpty()) {
-                return !getConfigManager().EnabledWorldsList.contains(worldName);
+        ConfigManager cfg = getConfigManager();
+        if (cfg.DisabledWorld) {
+            if (!cfg.EnabledWorldsSet.isEmpty()) {
+                return !cfg.EnabledWorldsSet.contains(worldName);
             }
-            return getConfigManager().DisabledWorldsList.contains(worldName);
+            return cfg.DisabledWorldsSet.contains(worldName);
         }
         return false;
     }
@@ -1868,10 +1869,14 @@ public class Residence extends JavaPlugin {
     }
 
     private boolean isDisabledWorldListener(String worldName) {
-        if (!getConfigManager().EnabledWorldsList.isEmpty()) {
-            return !getConfigManager().EnabledWorldsList.contains(worldName);
+        ConfigManager cfg = getConfigManager();
+        if (cfg.EnabledWorldsSet.isEmpty() && cfg.DisabledWorldsSet.isEmpty()) {
+            return false;
         }
-        return getConfigManager().DisabledWorldsList.contains(worldName);
+        if (!cfg.EnabledWorldsSet.isEmpty()) {
+            return !cfg.EnabledWorldsSet.contains(worldName);
+        }
+        return cfg.DisabledWorldsSet.contains(worldName);
     }
 
     public boolean isDisabledWorldCommand(World world) {
@@ -1882,12 +1887,12 @@ public class Residence extends JavaPlugin {
     }
 
     private boolean isDisabledWorldCommand(String worldName) {
-
-        if (!getConfigManager().EnabledWorldsList.isEmpty()) {
-            return !getConfigManager().EnabledWorldsList.contains(worldName);
+        ConfigManager cfg = getConfigManager();
+        if (!cfg.EnabledWorldsSet.isEmpty()) {
+            return !cfg.EnabledWorldsSet.contains(worldName);
         }
 
-        return getConfigManager().DisabledWorldsList.contains(worldName);
+        return cfg.DisabledWorldsSet.contains(worldName);
     }
 
     public InformationPager getInfoPageManager() {

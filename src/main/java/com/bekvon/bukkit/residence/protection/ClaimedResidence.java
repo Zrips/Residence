@@ -19,6 +19,8 @@ import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
@@ -82,6 +84,121 @@ public class ClaimedResidence {
     protected ClaimedResidence parent;
     protected Map<String, CuboidArea> areas;
     protected Map<String, ClaimedResidence> subzones;
+    private volatile CuboidArea[] cachedAreas = new CuboidArea[0];
+    private volatile ClaimedResidence[] cachedSubzones = new ClaimedResidence[0];
+
+    private final class AreaMap extends ConcurrentHashMap<String, CuboidArea> {
+        private static final long serialVersionUID = 1L;
+
+        private synchronized void refresh() {
+            cachedAreas = super.values().toArray(new CuboidArea[0]);
+        }
+
+        @Override
+        public synchronized CuboidArea put(String key, CuboidArea value) {
+            CuboidArea prev = super.put(key, value);
+            refresh();
+            return prev;
+        }
+
+        @Override
+        public synchronized void putAll(Map<? extends String, ? extends CuboidArea> m) {
+            super.putAll(m);
+            refresh();
+        }
+
+        @Override
+        public synchronized CuboidArea replace(String key, CuboidArea value) {
+            CuboidArea prev = super.replace(key, value);
+            if (prev != null)
+                refresh();
+            return prev;
+        }
+
+        @Override
+        public synchronized boolean replace(String key, CuboidArea oldValue, CuboidArea newValue) {
+            boolean replaced = super.replace(key, oldValue, newValue);
+            if (replaced)
+                refresh();
+            return replaced;
+        }
+
+        @Override
+        public synchronized CuboidArea remove(Object key) {
+            CuboidArea prev = super.remove(key);
+            if (prev != null)
+                refresh();
+            return prev;
+        }
+
+        @Override
+        public synchronized void clear() {
+            super.clear();
+            cachedAreas = new CuboidArea[0];
+        }
+
+        synchronized void replaceAllEntries(Map<String, CuboidArea> next) {
+            CuboidArea[] snapshot = (next == null || next.isEmpty())
+                    ? new CuboidArea[0]
+                    : next.values().toArray(new CuboidArea[0]);
+            super.clear();
+            if (next != null && !next.isEmpty()) {
+                super.putAll(next);
+            }
+            cachedAreas = snapshot;
+        }
+    }
+
+    private final class SubzoneMap extends ConcurrentHashMap<String, ClaimedResidence> {
+        private static final long serialVersionUID = 1L;
+
+        private synchronized void refresh() {
+            cachedSubzones = super.values().toArray(new ClaimedResidence[0]);
+        }
+
+        @Override
+        public synchronized ClaimedResidence put(String key, ClaimedResidence value) {
+            ClaimedResidence prev = super.put(key, value);
+            refresh();
+            return prev;
+        }
+
+        @Override
+        public synchronized void putAll(Map<? extends String, ? extends ClaimedResidence> m) {
+            super.putAll(m);
+            refresh();
+        }
+
+        @Override
+        public synchronized ClaimedResidence replace(String key, ClaimedResidence value) {
+            ClaimedResidence prev = super.replace(key, value);
+            if (prev != null)
+                refresh();
+            return prev;
+        }
+
+        @Override
+        public synchronized boolean replace(String key, ClaimedResidence oldValue, ClaimedResidence newValue) {
+            boolean replaced = super.replace(key, oldValue, newValue);
+            if (replaced)
+                refresh();
+            return replaced;
+        }
+
+        @Override
+        public synchronized ClaimedResidence remove(Object key) {
+            ClaimedResidence prev = super.remove(key);
+            if (prev != null)
+                refresh();
+            return prev;
+        }
+
+        @Override
+        public synchronized void clear() {
+            super.clear();
+            cachedSubzones = new ClaimedResidence[0];
+        }
+    }
     protected boolean mainRes = false;
     protected long createTime = 0L;
     protected ResidencePermissions perms;
@@ -244,8 +361,8 @@ public class ClaimedResidence {
     private void initialize() {
         if (this.getUniqueId() == null)
             this.uuid = UUID.randomUUID();
-        subzones = new ConcurrentHashMap<>();
-        areas = new ConcurrentHashMap<>();
+        subzones = new SubzoneMap();
+        areas = new AreaMap();
         bank = new ResidenceBank(this);
         blacklist = new ResidenceItemList(Residence.getInstance(), this, ListType.BLACKLIST);
         ignorelist = new ResidenceItemList(Residence.getInstance(), this, ListType.IGNORELIST);
@@ -878,14 +995,43 @@ public class ClaimedResidence {
         return false;
     }
 
-    public ClaimedResidence getSubzoneByLoc(Location loc) {
-        for (Entry<String, ClaimedResidence> entry : subzones.entrySet()) {
-            if (!entry.getValue().containsLoc(loc))
+    public boolean containsOwnBlock(int bx, int by, int bz) {
+        CuboidArea[] arr = this.cachedAreas;
+        for (int i = 0; i < arr.length; i++) {
+            if (arr[i].containsBlock(bx, by, bz)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ClaimedResidence getSubzoneByBlock(int bx, int by, int bz) {
+        ClaimedResidence[] subs = this.cachedSubzones;
+        for (int i = 0; i < subs.length; i++) {
+            ClaimedResidence sub = subs[i];
+            if (!sub.containsOwnBlock(bx, by, bz))
                 continue;
-            ClaimedResidence subrez = entry.getValue().getSubzoneByLoc(loc);
-            return subrez == null ? entry.getValue() : subrez;
+            ClaimedResidence nested = sub.getSubzoneByBlock(bx, by, bz);
+            return nested == null ? sub : nested;
         }
         return null;
+    }
+
+    public ClaimedResidence getSubzoneByLoc(Location loc) {
+        if (loc == null)
+            return null;
+        if (loc.getWorld() != null && perms != null && perms.getWorldName() != null
+                && !loc.getWorld().getName().equalsIgnoreCase(perms.getWorldName()))
+            return null;
+        ClaimedResidence[] subs = this.cachedSubzones;
+        if (subs.length == 0)
+            return null;
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+        if (!this.containsOwnBlock(bx, by, bz))
+            return null;
+        return getSubzoneByBlock(bx, by, bz);
     }
 
     public ClaimedResidence getSubzone(String subzonename) {
@@ -935,14 +1081,28 @@ public class ClaimedResidence {
     }
 
     public boolean containsLoc(Location loc) {
-        for (CuboidArea key : getAreaMap().values()) {
-            if (key.containsLoc(loc)) {
-                if (getParent() != null)
-                    return getParent().containsLoc(loc);
-                return true;
+        if (loc == null || loc.getWorld() == null)
+            return false;
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+        String worldName = loc.getWorld().getName();
+        ClaimedResidence cur = this;
+        while (cur != null) {
+            boolean inCur = false;
+            CuboidArea[] arr = cur.cachedAreas;
+            for (int i = 0; i < arr.length; i++) {
+                CuboidArea area = arr[i];
+                if (area.containsBlock(bx, by, bz) && worldName.equals(area.getWorldName())) {
+                    inCur = true;
+                    break;
+                }
             }
+            if (!inCur)
+                return false;
+            cur = cur.getParent();
         }
-        return false;
+        return true;
     }
 
     public ClaimedResidence getParent() {
@@ -1993,7 +2153,28 @@ public class ClaimedResidence {
     }
 
     public boolean isOwner(UUID uuid) {
-        return perms.getOwnerUUID().toString().equals(uuid.toString());
+        if (uuid == null)
+            return false;
+        UUID owner = perms.getOwnerUUID();
+        return owner != null && owner.equals(uuid);
+    }
+
+    public boolean isSameOwner(ClaimedResidence other) {
+        return isSameOwner(this, other);
+    }
+
+    public static boolean isSameOwner(ClaimedResidence a, ClaimedResidence b) {
+        if (a == null || b == null)
+            return false;
+        if (a == b)
+            return true;
+        UUID ownerA = a.perms.getOwnerUUID();
+        UUID ownerB = b.perms.getOwnerUUID();
+        if (ownerA != null && ownerB != null)
+            return ownerA.equals(ownerB);
+        String nameA = a.perms.getOwner();
+        String nameB = b.perms.getOwner();
+        return nameA != null && nameA.equalsIgnoreCase(nameB);
     }
 
     public boolean isOwner(Player p) {
@@ -2292,12 +2473,36 @@ public class ClaimedResidence {
         return chunks;
     }
 
+    void replaceAreasAtomically(Map<String, CuboidArea> next) {
+        if (this.areas instanceof AreaMap) {
+            ((AreaMap) this.areas).replaceAllEntries(next);
+            return;
+        }
+        this.areas.clear();
+        if (next != null && !next.isEmpty()) {
+            this.areas.putAll(next);
+        }
+        this.cachedAreas = this.areas.values().toArray(new CuboidArea[0]);
+    }
+
     public static ClaimedResidence getByName(String landName) {
         return Residence.getInstance().getResidenceManager().getByName(landName);
     }
 
     public static ClaimedResidence getByLoc(Location loc) {
         return Residence.getInstance().getResidenceManager().getByLoc(loc);
+    }
+
+    public static ClaimedResidence getByBlock(Block block) {
+        if (block == null)
+            return null;
+        return Residence.getInstance().getResidenceManager().getByLoc(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+    }
+
+    public static ClaimedResidence getByBlock(BlockState state) {
+        if (state == null)
+            return null;
+        return Residence.getInstance().getResidenceManager().getByLoc(state.getWorld().getName(), state.getX(), state.getY(), state.getZ());
     }
 
     public UUID getUniqueId() {

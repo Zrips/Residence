@@ -182,11 +182,9 @@ public class Utils {
         if (!(shooter instanceof BlockProjectileSource)) {
             return false;
         }
-        Location dispenserLoc = ((BlockProjectileSource) shooter).getBlock().getLocation();
+        ClaimedResidence dispenserRes = ClaimedResidence.getByBlock(((BlockProjectileSource) shooter).getBlock());
 
-        ClaimedResidence dispenserRes = ClaimedResidence.getByLoc(dispenserLoc);
-
-        return dispenserRes != null && (dispenserRes == targetRes || dispenserRes.isOwner(targetRes.getOwner()));
+        return ClaimedResidence.isSameOwner(dispenserRes, targetRes);
     }
 
     public static Block getTargetBlock(Player player, int distance, boolean ignoreNoneSolids) {

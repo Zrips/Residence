@@ -36,11 +36,11 @@ public class ResidenceListener1_21_9_Paper implements Listener {
         if (event.getEntityType() != EntityType.COPPER_GOLEM)
             return;
 
-        Location blockLoc = event.getBlock().getLocation();
-        ClaimedResidence targetRes = ClaimedResidence.getByLoc(blockLoc);
+        Block block = event.getBlock();
+        ClaimedResidence targetRes = ClaimedResidence.getByBlock(block);
         FlagPermissions perms = (targetRes != null)
                 ? targetRes.getPermissions()
-                : plugin.getWorldFlags().getPerms(blockLoc.getWorld());
+                : plugin.getWorldFlags().getPerms(block.getWorld());
 
         if (Flags.golemopenchest.isGlobalyEnabled()
                 && !perms.has(Flags.golemopenchest, perms.has(Flags.container, true))) {
@@ -53,15 +53,15 @@ public class ResidenceListener1_21_9_Paper implements Listener {
         ClaimedResidence currentRes = ClaimedResidence.getByLoc(event.getEntity().getLocation());
 
         if (targetRes != null) {
-            boolean sameAsOrigin = originRes != null && (originRes == targetRes || originRes.isOwner(targetRes.getOwner()));
-            boolean sameAsCurrent = currentRes != null && (currentRes == targetRes || currentRes.isOwner(targetRes.getOwner()));
+            boolean sameAsOrigin = ClaimedResidence.isSameOwner(originRes, targetRes);
+            boolean sameAsCurrent = ClaimedResidence.isSameOwner(currentRes, targetRes);
             if ((!sameAsOrigin || !sameAsCurrent) && Flags.container.isGlobalyEnabled()
                     && !targetRes.getPermissions().has(Flags.container, true)) {
                 event.setAllowed(false);
                 return;
             }
         }
-        if (originRes != null && (targetRes == null || (originRes != targetRes && !originRes.isOwner(targetRes.getOwner())))) {
+        if (originRes != null && !ClaimedResidence.isSameOwner(originRes, targetRes)) {
             if (Flags.container.isGlobalyEnabled() && !originRes.getPermissions().has(Flags.container, true)) {
                 event.setAllowed(false);
                 return;
@@ -84,7 +84,7 @@ public class ResidenceListener1_21_9_Paper implements Listener {
         if (event.getTo() != Material.OXIDIZED_COPPER_GOLEM_STATUE)
             return;
 
-        ClaimedResidence statueRes = ClaimedResidence.getByLoc(block.getLocation());
+        ClaimedResidence statueRes = ClaimedResidence.getByBlock(block);
         if (statueRes == null)
             return;
 
@@ -93,7 +93,7 @@ public class ResidenceListener1_21_9_Paper implements Listener {
 
             ClaimedResidence entSpawnRes = ClaimedResidence.getByLoc(entSpawnLoc);
 
-            if (entSpawnRes != null && (entSpawnRes == statueRes || entSpawnRes.isOwner(statueRes.getOwner())))
+            if (ClaimedResidence.isSameOwner(entSpawnRes, statueRes))
                 return;
 
         }

@@ -62,14 +62,192 @@ public class FlagPermissions {
     protected Map<String, Map<String, Boolean>> playerFlagsByName = new ConcurrentHashMap<String, Map<String, Boolean>>();
 
     protected Map<String, Map<String, Boolean>> groupFlags = new ConcurrentHashMap<String, Map<String, Boolean>>();
-    public Map<String, Boolean> cuboidFlags = new ConcurrentHashMap<String, Boolean>();
+    private IndexedFlagMap indexedCuboidFlags = new IndexedFlagMap();
+    public Map<String, Boolean> cuboidFlags = indexedCuboidFlags;
     protected FlagPermissions parent;
     protected boolean inheritParentFlags = true;
 
     public FlagPermissions() {
-        cuboidFlags = new ConcurrentHashMap<String, Boolean>();
+        indexedCuboidFlags = new IndexedFlagMap();
+        cuboidFlags = indexedCuboidFlags;
         playerFlags = new ConcurrentHashMap<UUID, Map<String, Boolean>>();
         groupFlags = new ConcurrentHashMap<String, Map<String, Boolean>>();
+    }
+
+    private static IndexedFlagMap toIndexedMap(Map<String, Boolean> src) {
+        IndexedFlagMap map = new IndexedFlagMap();
+        if (src != null && !src.isEmpty()) {
+            for (Entry<String, Boolean> e : src.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) {
+                    map.put(e.getKey(), e.getValue());
+                }
+            }
+        }
+        return map;
+    }
+
+    private void setCuboidFlagsMap(Map<String, Boolean> source) {
+        IndexedFlagMap next = toIndexedMap(source);
+        this.indexedCuboidFlags = next;
+        this.cuboidFlags = next;
+    }
+
+    static final class IndexedFlagMap extends ConcurrentHashMap<String, Boolean> {
+        private static final long serialVersionUID = 1L;
+        private volatile long s0, s1, s2;
+        private volatile long v0, v1, v2;
+
+        int lookupFlagState(Flags flag) {
+            int ord = flag.ordinal();
+            int word = ord >>> 6;
+            long bit = 1L << (ord & 63);
+            if (word == 0) {
+                if ((s0 & bit) == 0L)
+                    return 0;
+                return (v0 & bit) != 0L ? 1 : -1;
+            }
+            if (word == 1) {
+                if ((s1 & bit) == 0L)
+                    return 0;
+                return (v1 & bit) != 0L ? 1 : -1;
+            }
+            if (word == 2) {
+                if ((s2 & bit) == 0L)
+                    return 0;
+                return (v2 & bit) != 0L ? 1 : -1;
+            }
+            Boolean val = super.get(flag.toString());
+            return val == null ? 0 : (val.booleanValue() ? 1 : -1);
+        }
+
+        private synchronized void rebuildPacked() {
+            long ns0 = 0L, ns1 = 0L, ns2 = 0L;
+            long nv0 = 0L, nv1 = 0L, nv2 = 0L;
+            for (Entry<String, Boolean> e : super.entrySet()) {
+                String k = e.getKey();
+                Flags f = Flags.getFlag(k);
+                Boolean val = e.getValue();
+                if (f != null && val != null && f.toString().equals(k)) {
+                    int ord = f.ordinal();
+                    int word = ord >>> 6;
+                    long bit = 1L << (ord & 63);
+                    boolean t = val.booleanValue();
+                    if (word == 0) {
+                        ns0 |= bit;
+                        if (t) nv0 |= bit;
+                    } else if (word == 1) {
+                        ns1 |= bit;
+                        if (t) nv1 |= bit;
+                    } else if (word == 2) {
+                        ns2 |= bit;
+                        if (t) nv2 |= bit;
+                    }
+                }
+            }
+            this.v0 = nv0;
+            this.v1 = nv1;
+            this.v2 = nv2;
+            this.s0 = ns0;
+            this.s1 = ns1;
+            this.s2 = ns2;
+        }
+
+        @Override
+        public Boolean put(String key, Boolean value) {
+            Boolean prev = super.put(key, value);
+            rebuildPacked();
+            return prev;
+        }
+
+        @Override
+        public Boolean putIfAbsent(String key, Boolean value) {
+            Boolean prev = super.putIfAbsent(key, value);
+            rebuildPacked();
+            return prev;
+        }
+
+        @Override
+        public void putAll(Map<? extends String, ? extends Boolean> m) {
+            super.putAll(m);
+            rebuildPacked();
+        }
+
+        @Override
+        public Boolean remove(Object key) {
+            Boolean prev = super.remove(key);
+            if (prev != null)
+                rebuildPacked();
+            return prev;
+        }
+
+        @Override
+        public boolean remove(Object key, Object value) {
+            boolean removed = super.remove(key, value);
+            if (removed)
+                rebuildPacked();
+            return removed;
+        }
+
+        @Override
+        public Boolean replace(String key, Boolean value) {
+            Boolean prev = super.replace(key, value);
+            if (prev != null)
+                rebuildPacked();
+            return prev;
+        }
+
+        @Override
+        public boolean replace(String key, Boolean oldValue, Boolean newValue) {
+            boolean replaced = super.replace(key, oldValue, newValue);
+            if (replaced)
+                rebuildPacked();
+            return replaced;
+        }
+
+        @Override
+        public Boolean compute(String key, java.util.function.BiFunction<? super String, ? super Boolean, ? extends Boolean> remappingFunction) {
+            Boolean res = super.compute(key, remappingFunction);
+            rebuildPacked();
+            return res;
+        }
+
+        @Override
+        public Boolean computeIfAbsent(String key, java.util.function.Function<? super String, ? extends Boolean> mappingFunction) {
+            Boolean res = super.computeIfAbsent(key, mappingFunction);
+            rebuildPacked();
+            return res;
+        }
+
+        @Override
+        public Boolean computeIfPresent(String key, java.util.function.BiFunction<? super String, ? super Boolean, ? extends Boolean> remappingFunction) {
+            Boolean res = super.computeIfPresent(key, remappingFunction);
+            rebuildPacked();
+            return res;
+        }
+
+        @Override
+        public Boolean merge(String key, Boolean value, java.util.function.BiFunction<? super Boolean, ? super Boolean, ? extends Boolean> remappingFunction) {
+            Boolean res = super.merge(key, value, remappingFunction);
+            rebuildPacked();
+            return res;
+        }
+
+        @Override
+        public void replaceAll(java.util.function.BiFunction<? super String, ? super Boolean, ? extends Boolean> function) {
+            super.replaceAll(function);
+            rebuildPacked();
+        }
+
+        @Override
+        public synchronized void clear() {
+            super.clear();
+            this.s0 = 0L;
+            this.s1 = 0L;
+            this.s2 = 0L;
+            this.v0 = 0L;
+            this.v1 = 0L;
+            this.v2 = 0L;
+        }
     }
 
     public static enum FlagCombo {
@@ -457,7 +635,7 @@ public class FlagPermissions {
         Map<String, Boolean> flags = getPlayerFlags().get(uuid);
 
         if (flags == null && allowCreate) {
-            flags = Collections.synchronizedMap(new HashMap<String, Boolean>());
+            flags = new IndexedFlagMap();
             getPlayerFlags().put(uuid, flags);
         }
 
@@ -483,11 +661,11 @@ public class FlagPermissions {
             return flags;
 
         if (flags == null)
-            flags = Collections.synchronizedMap(new HashMap<String, Boolean>());
+            flags = new IndexedFlagMap();
 
         flags.putAll(namedFlags);
 
-        getPlayerFlags().computeIfAbsent(uuid, k -> new HashMap<String, Boolean>()).putAll(namedFlags);
+        getPlayerFlags().computeIfAbsent(uuid, k -> new IndexedFlagMap()).putAll(namedFlags);
         playerFlagsByName.remove(name);
 
         return flags;
@@ -519,7 +697,7 @@ public class FlagPermissions {
         }
 
         if (flags == null && allowCreate) {
-            flags = Collections.synchronizedMap(new HashMap<String, Boolean>());
+            flags = new IndexedFlagMap();
             if (uuid != null) {
                 getPlayerFlags().put(uuid, flags);
             } else {
@@ -636,11 +814,20 @@ public class FlagPermissions {
         if (player == null)
             return false;
 
+        UUID uuid = player.getUniqueId();
+        int pState = playerCheckState(uuid, flag);
+        if (pState != 0)
+            return pState > 0;
+
+        if (!hasAnyGroupFlagsInChain()) {
+            return this.has(flag, def);
+        }
+
         PermissionGroup group = PermissionGroup.getGroup(player);
         if (group == null)
             return false;
 
-        return this.playerCheck(player, flag.toString(), this.groupCheck(group, flag.toString(), this.has(flag, def)));
+        return this.groupCheck(group, flag.toString(), this.has(flag, def));
     }
 
     public boolean playerHas(Player player, String world, Flags flag, boolean def) {
@@ -656,22 +843,42 @@ public class FlagPermissions {
         if (!flag.isGlobalyEnabled())
             return true;
 
+        int pState = playerCheckState(uuid, flag);
+        if (pState != 0)
+            return pState > 0;
+
+        if (!hasAnyGroupFlagsInChain()) {
+            if (Residence.getInstance() != null && ResidencePlayer.get(uuid) == null)
+                return false;
+            return this.has(flag, def);
+        }
+
         PermissionGroup group = PermissionGroup.getGroup(uuid, world);
         if (group == null)
             return false;
 
-        return this.playerCheck(uuid, flag.toString(), this.groupCheck(group, flag.toString(), this.has(flag, def)));
+        return this.groupCheck(group, flag.toString(), this.has(flag, def));
     }
 
     public boolean playerHas(UUID uuid, String world, String flag, boolean def) {
         if (uuid == null)
             return false;
 
+        Boolean personal = playerCheckNullable(uuid, flag);
+        if (personal != null)
+            return personal.booleanValue();
+
+        if (!hasAnyGroupFlagsInChain()) {
+            if (Residence.getInstance() != null && ResidencePlayer.get(uuid) == null)
+                return false;
+            return this.has(flag, def);
+        }
+
         PermissionGroup group = PermissionGroup.getGroup(uuid, world);
         if (group == null)
             return false;
 
-        return this.playerCheck(uuid, flag, this.groupCheck(group, flag, this.has(flag, def)));
+        return this.groupCheck(group, flag, this.has(flag, def));
     }
 
     @Deprecated
@@ -690,17 +897,72 @@ public class FlagPermissions {
         return playerCheck(player.getUniqueId(), flag, def);
     }
 
-    private boolean playerCheck(UUID uuid, String flag, boolean def) {
-        Map<String, Boolean> pmap = this.getPlayerFlags(uuid, false);
-        if (pmap != null) {
-            if (pmap.containsKey(flag)) {
-                return pmap.get(flag);
+    private Map<String, Boolean> getPlayerFlagsFast(UUID uuid) {
+        if (uuid == null)
+            return null;
+        if (playerFlagsByName.isEmpty())
+            return getPlayerFlags().get(uuid);
+        return getPlayerFlags(uuid, false);
+    }
+
+    public @Nullable Boolean getInheritedPlayerFlagState(UUID uuid, Flags flag) {
+        if (uuid == null || flag == null)
+            return null;
+        int state = playerCheckState(uuid, flag);
+        if (state == 0)
+            return null;
+        return state > 0 ? Boolean.TRUE : Boolean.FALSE;
+    }
+
+    private int playerCheckState(UUID uuid, Flags flag) {
+        FlagPermissions cur = this;
+        while (cur != null) {
+            Map<String, Boolean> pmap = cur.getPlayerFlagsFast(uuid);
+            if (pmap != null) {
+                if (pmap instanceof IndexedFlagMap) {
+                    int state = ((IndexedFlagMap) pmap).lookupFlagState(flag);
+                    if (state != 0)
+                        return state;
+                } else {
+                    Boolean v = pmap.get(flag.toString());
+                    if (v != null)
+                        return v.booleanValue() ? 1 : -1;
+                }
             }
+            cur = cur.parent;
         }
-        if (parent != null) {
-            return parent.playerCheck(uuid, flag, def);
+        return 0;
+    }
+
+    private Boolean playerCheckNullable(UUID uuid, String flag) {
+        FlagPermissions cur = this;
+        while (cur != null) {
+            Map<String, Boolean> pmap = cur.getPlayerFlagsFast(uuid);
+            if (pmap != null) {
+                Boolean v = pmap.get(flag);
+                if (v != null) {
+                    return v;
+                }
+            }
+            cur = cur.parent;
         }
-        return def;
+        return null;
+    }
+
+    private boolean hasAnyGroupFlagsInChain() {
+        FlagPermissions cur = this;
+        while (cur != null) {
+            if (!cur.groupFlags.isEmpty()) {
+                return true;
+            }
+            cur = cur.parent;
+        }
+        return false;
+    }
+
+    private boolean playerCheck(UUID uuid, String flag, boolean def) {
+        Boolean v = playerCheckNullable(uuid, flag);
+        return v != null ? v.booleanValue() : def;
     }
 
     private boolean groupCheck(PermissionGroup group, String flag, boolean def) {
@@ -710,14 +972,16 @@ public class FlagPermissions {
     }
 
     private boolean groupCheck(String group, String flag, boolean def) {
-        if (groupFlags.containsKey(group)) {
-            Map<String, Boolean> gmap = groupFlags.get(group);
-            if (gmap.containsKey(flag)) {
-                return gmap.get(flag);
+        FlagPermissions cur = this;
+        while (cur != null) {
+            Map<String, Boolean> gmap = cur.groupFlags.get(group);
+            if (gmap != null) {
+                Boolean v = gmap.get(flag);
+                if (v != null) {
+                    return v.booleanValue();
+                }
             }
-        }
-        if (parent != null) {
-            return parent.groupCheck(group, flag, def);
+            cur = cur.parent;
         }
         return def;
     }
@@ -741,16 +1005,31 @@ public class FlagPermissions {
         return has(flag, def, true);
     }
 
+    private static int lookupFallbackState(Map<String, Boolean> map, Flags flag) {
+        if (map == null)
+            return 0;
+        Boolean val = map.get(flag.toString());
+        return val == null ? 0 : (val.booleanValue() ? 1 : -1);
+    }
+
     public boolean has(Flags flag, boolean def, boolean checkParent) {
+        int state = (this.cuboidFlags == this.indexedCuboidFlags)
+                ? this.indexedCuboidFlags.lookupFlagState(flag)
+                : lookupFallbackState(this.cuboidFlags, flag);
+        if (state != 0)
+            return state > 0;
 
-        Boolean cubFlag = cuboidFlags.get(flag.toString());
-
-        if (cubFlag != null)
-            return cubFlag;
-
-        if (checkParent && parent != null)
-            return parent.has(flag, def);
-
+        if (checkParent) {
+            FlagPermissions cur = this.parent;
+            while (cur != null) {
+                int pState = (cur.cuboidFlags == cur.indexedCuboidFlags)
+                        ? cur.indexedCuboidFlags.lookupFlagState(flag)
+                        : lookupFallbackState(cur.cuboidFlags, flag);
+                if (pState != 0)
+                    return pState > 0;
+                cur = cur.parent;
+            }
+        }
         return def;
     }
 
@@ -761,11 +1040,17 @@ public class FlagPermissions {
 
     @Deprecated
     public boolean has(String flag, boolean def, boolean checkParent) {
-        if (cuboidFlags.containsKey(flag)) {
-            return cuboidFlags.get(flag);
-        }
-        if (checkParent && parent != null) {
-            return parent.has(flag, def);
+        Boolean val = cuboidFlags.get(flag);
+        if (val != null)
+            return val.booleanValue();
+        if (checkParent) {
+            FlagPermissions cur = this.parent;
+            while (cur != null) {
+                Boolean pVal = cur.cuboidFlags.get(flag);
+                if (pVal != null)
+                    return pVal.booleanValue();
+                cur = cur.parent;
+            }
         }
         return def;
     }
@@ -895,8 +1180,8 @@ public class FlagPermissions {
                 break;
             }
 
-            Map<UUID, Map<String, Boolean>> byUUID = new HashMap<UUID, Map<String, Boolean>>();
-            Map<String, Map<String, Boolean>> byName = new HashMap<String, Map<String, Boolean>>();
+            Map<UUID, Map<String, Boolean>> byUUID = new ConcurrentHashMap<UUID, Map<String, Boolean>>();
+            Map<String, Map<String, Boolean>> byName = new ConcurrentHashMap<String, Map<String, Boolean>>();
 
             if (old) {
                 Map<String, Map<String, Boolean>> temp = (Map) root.get("PlayerFlags");
@@ -906,14 +1191,14 @@ public class FlagPermissions {
                     if (one.getKey().length() == 36 && one.getKey().contains("-")) {
                         try {
                             UUID uuid = UUID.fromString(one.getKey());
-                            byUUID.put(uuid, one.getValue());
+                            byUUID.put(uuid, toIndexedMap(one.getValue()));
                             continue;
                         } catch (Exception e) {
                             e.printStackTrace();
                         }
                     }
                     byName.put(one.getKey(), one.getValue());
-                    newperms.getPlayerFlagsByName().put(one.getKey(), new HashMap<String, Boolean>(one.getValue()));
+                    newperms.getPlayerFlagsByName().put(one.getKey(), toIndexedMap(one.getValue()));
                 }
 
             } else if (newperms instanceof ResidencePermissions) {
@@ -926,14 +1211,14 @@ public class FlagPermissions {
                     if (one.getKey().length() == 36 && one.getKey().contains("-")) {
                         try {
                             UUID uuid = UUID.fromString(one.getKey());
-                            byUUID.put(uuid, new HashMap<String, Boolean>(ft));
+                            byUUID.put(uuid, toIndexedMap(ft));
                             continue;
                         } catch (Exception e) {
                             e.printStackTrace();
                         }
                     }
 
-                    byName.put(one.getKey(), new HashMap<String, Boolean>(ft));
+                    byName.put(one.getKey(), toIndexedMap(ft));
                 }
             }
 
@@ -973,17 +1258,17 @@ public class FlagPermissions {
             if (root.get("AreaFlags") instanceof Integer)
                 old = false;
             if (old)
-                newperms.cuboidFlags = (Map) root.get("AreaFlags");
+                newperms.setCuboidFlagsMap((Map) root.get("AreaFlags"));
             else {
                 if (newperms instanceof ResidencePermissions) {
                     Map<String, Boolean> ft = new HashMap<String, Boolean>();
                     ft = Residence.getInstance().getResidenceManager().getChacheFlags(((ResidencePermissions) newperms).getWorldName(), (Integer) root.get("AreaFlags"));
                     if (ft != null && !ft.isEmpty())
-                        newperms.cuboidFlags = new HashMap<String, Boolean>(ft);
+                        newperms.setCuboidFlagsMap(ft);
                 }
             }
         } else
-            newperms.cuboidFlags = Residence.getInstance().getConfigManager().getGlobalResidenceDefaultFlags().getFlags();
+            newperms.setCuboidFlagsMap(Residence.getInstance().getConfigManager().getGlobalResidenceDefaultFlags().getFlags());
 
         if (root.containsKey("InheritParentFlags") && root.get("InheritParentFlags") instanceof Boolean) {
             newperms.inheritParentFlags = (Boolean) root.get("InheritParentFlags");
@@ -1021,7 +1306,7 @@ public class FlagPermissions {
         }
 
         for (Entry<String, UUID> convert : converts.entrySet()) {
-            playerFlags.computeIfAbsent(convert.getValue(), k -> new HashMap<String, Boolean>()).putAll(playerFlagsByName.remove(convert.getKey()));
+            playerFlags.computeIfAbsent(convert.getValue(), k -> new IndexedFlagMap()).putAll(playerFlagsByName.remove(convert.getKey()));
         }
     }
 
@@ -1769,16 +2054,32 @@ public class FlagPermissions {
         return getPerms(loc).has(flag, combo);
     }
 
+    public static boolean has(Block block, Flags flag, FlagCombo combo) {
+        return getPerms(block).has(flag, combo);
+    }
+
     public static boolean has(Location loc, Flags flag, boolean state) {
         return getPerms(loc).has(flag, state);
+    }
+
+    public static boolean has(Block block, Flags flag, boolean state) {
+        return getPerms(block).has(flag, state);
     }
 
     public static boolean has(Location loc, Player player, Flags flag, FlagCombo combo) {
         return FlagPermissions.getPerms(loc, player).playerHas(player, flag, combo);
     }
 
+    public static boolean has(Block block, Player player, Flags flag, FlagCombo combo) {
+        return FlagPermissions.getPerms(block, player).playerHas(player, flag, combo);
+    }
+
     public static boolean has(Location loc, Player player, Flags flag, boolean state) {
         return FlagPermissions.getPerms(loc, player).playerHas(player, flag, state);
+    }
+
+    public static boolean has(Block block, Player player, Flags flag, boolean state) {
+        return FlagPermissions.getPerms(block, player).playerHas(player, flag, state);
     }
 
     public static FlagPermissions getPerms(Location loc) {
@@ -1786,6 +2087,13 @@ public class FlagPermissions {
         if (res != null)
             return res.getPermissions();
         return Residence.getInstance().getWorldFlags().getPerms(loc.getWorld());
+    }
+
+    public static FlagPermissions getPerms(Block block) {
+        ClaimedResidence res = ClaimedResidence.getByBlock(block);
+        if (res != null)
+            return res.getPermissions();
+        return Residence.getInstance().getWorldFlags().getPerms(block.getWorld());
     }
 
     public static FlagPermissions getPerms(Player player) {
@@ -1799,6 +2107,15 @@ public class FlagPermissions {
         if (player != null)
             return Residence.getInstance().getWorldFlags().getPerms(player);
         return Residence.getInstance().getWorldFlags().getPerms(loc.getWorld());
+    }
+
+    public static FlagPermissions getPerms(Block block, Player player) {
+        ClaimedResidence res = ClaimedResidence.getByBlock(block);
+        if (res != null)
+            return res.getPermissions();
+        if (player != null)
+            return Residence.getInstance().getWorldFlags().getPerms(player);
+        return Residence.getInstance().getWorldFlags().getPerms(block.getWorld());
     }
 
     public static FlagPermissions getPerms(World world) {
@@ -1825,11 +2142,7 @@ public class FlagPermissions {
         return !flag.isGlobalyEnabled() || Residence.getInstance().isDisabledWorldListener(world);
     }
 
-    public static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull Location target, @NotNull Flags mainFlag, @Nullable Flags subFlag, boolean shouldNotify) {
-        if (player.hasMetadata("NPC")) {
-            return false;
-        }
-        FlagPermissions perms = FlagPermissions.getPerms(target, player);
+    private static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull FlagPermissions perms, @NotNull Flags mainFlag, @Nullable Flags subFlag, boolean shouldNotify) {
         // if subFlag is not needed, please pass null
         boolean result = (subFlag == null || perms.playerHas(player, subFlag, true));
         // if mainFlag is in None state -> use subFlag result
@@ -1844,8 +2157,18 @@ public class FlagPermissions {
         return true;
     }
 
+    public static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull Location target, @NotNull Flags mainFlag, @Nullable Flags subFlag, boolean shouldNotify) {
+        if (player.hasMetadata("NPC")) {
+            return false;
+        }
+        return shouldDenyAndNotify(player, FlagPermissions.getPerms(target, player), mainFlag, subFlag, shouldNotify);
+    }
+
     public static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull Block target, @NotNull Flags mainFlag, @Nullable Flags subFlag, boolean shouldNotify) {
-        return shouldDenyAndNotify(player, target.getLocation(), mainFlag, subFlag, shouldNotify);
+        if (player.hasMetadata("NPC")) {
+            return false;
+        }
+        return shouldDenyAndNotify(player, FlagPermissions.getPerms(target, player), mainFlag, subFlag, shouldNotify);
     }
 
     public static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull Entity target, @NotNull Flags mainFlag, @Nullable Flags subFlag, boolean shouldNotify) {
@@ -1857,7 +2180,7 @@ public class FlagPermissions {
     }
 
     public static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull Block target, @NotNull Flags mainFlag, @Nullable Flags subFlag) {
-        return shouldDenyAndNotify(player, target.getLocation(), mainFlag, subFlag, true);
+        return shouldDenyAndNotify(player, target, mainFlag, subFlag, true);
     }
 
     public static boolean shouldDenyAndNotify(@NotNull Player player, @NotNull Entity target, @NotNull Flags mainFlag, @Nullable Flags subFlag) {
