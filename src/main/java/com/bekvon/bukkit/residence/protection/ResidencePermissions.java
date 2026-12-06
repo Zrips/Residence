@@ -402,6 +402,10 @@ public class ResidencePermissions extends FlagPermissions {
         Flags f = Flags.getFlag(flag);
         if (f != null)
             flag = f.toString();
+        if (f == Flags.bank && !f.isGlobalyEnabled()) {
+            lm.Economy_MarketDisabled.sendMessage(sender);
+            return false;
+        }
         if (!checkValidFlag(flag, globalflag)) {
             if (f != null)
                 lm.Invalid_FlagType_Fail.sendMessage(sender, f.getFlagMode() == FlagMode.Residence ? Residence.getInstance().getLM().getMessage(lm.Invalid_FlagType_Residence)

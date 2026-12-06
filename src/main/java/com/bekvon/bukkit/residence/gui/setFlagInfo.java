@@ -277,6 +277,10 @@ public class setFlagInfo {
             if (!flags.contains(one.getKey()))
                 continue;
 
+            Flags flag = Flags.getFlag(one.getKey());
+            if (flag != null && !flag.isGlobalyEnabled())
+                continue;
+
             if (resFlags.containsKey(one.getKey()))
                 TempPermMap.put(one.getKey(), resFlags.get(one.getKey()) ? FlagState.TRUE : FlagState.FALSE);
             else
