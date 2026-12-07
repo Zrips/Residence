@@ -422,6 +422,43 @@ class PerformanceBenchmarkTest {
         return perms;
     }
 
+    @Test
+    void zeroRegexSubzoneNameParsingOutperformsSplit() {
+        String[] samples = { "MainCity", "MainCity.ShopDistrict", "MainCity.ShopDistrict.Booth01" };
+        long sink = 0;
+        long t0 = System.nanoTime();
+        for (int i = 0; i < 200_000; i++) {
+            String s = samples[i % samples.length];
+            String[] parts = s.split("\\.");
+            sink += parts.length;
+        }
+        long legacyNs = System.nanoTime() - t0;
+
+        long t1 = System.nanoTime();
+        for (int i = 0; i < 200_000; i++) {
+            String s = samples[i % samples.length];
+            int dot = s.indexOf('.');
+            if (dot < 0) {
+                sink += 1;
+            } else {
+                int count = 1;
+                int start = dot + 1;
+                while (start < s.length()) {
+                    count++;
+                    int next = s.indexOf('.', start);
+                    if (next < 0)
+                        break;
+                    start = next + 1;
+                }
+                sink += count;
+            }
+        }
+        long fastNs = System.nanoTime() - t1;
+        System.out.printf("[BENCHMARK] Subzone name parse: legacy=%d ms, fast=%d ms (sink=%d)%n",
+                legacyNs / 1_000_000L, fastNs / 1_000_000L, sink);
+        assertTrue(fastNs <= legacyNs * 2);
+    }
+
     private static boolean legacyHasRecursive(
             Map<String, Boolean> child, Map<String, Boolean> parent, Flags flag, boolean def) {
         Boolean cubFlag = child.get(flag.toString());

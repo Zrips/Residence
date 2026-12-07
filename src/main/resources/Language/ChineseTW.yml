@@ -1348,6 +1348,30 @@ CommandHelp:
       Info:
       - '&2使用 &6/res [指令] ? <頁數> &2查看更多資訊。'
       SubCommands:
+        nearby:
+          Description: 附近領地雷達（GUI 或文字清單）
+          Info:
+          - '&e用法：&6/res nearby [半徑|text|gui]'
+        diagnose:
+          Description: 領地權限安全體檢與一鍵修復
+          Info:
+          - '&e用法：&6/res diagnose [領地名|text|gui] [玩家名]'
+        hud:
+          Description: 切換即時領地 HUD 狀態列（ActionBar / BossBar / 關閉）
+          Info:
+          - '&e用法：&6/res hud [actionbar|bossbar|off]'
+        preset:
+          Description: 一鍵套用領地場景權限模板
+          Info:
+          - '&e用法：&6/res preset [public|private|shop|farm|guild|arena|museum|reset] [領地名]'
+        visitors:
+          Description: 查看與管理領地即時在線訪客
+          Info:
+          - '&e用法：&6/res visitors [領地名|text|gui]'
+        stats:
+          Description: 查看全服領地與空間索引統計儀表板
+          Info:
+          - '&e用法：&6/res stats [gui|text]'
         auto:
           Info:
           - '&e用法：&6/res auto （領地名稱） （半徑）'

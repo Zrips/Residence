@@ -35,15 +35,20 @@ public class info implements cmd {
 
             Set<ClaimedResidence> nearby = new HashSet<ClaimedResidence>();
             Location loc = player.getLocation();
-            for (int x = -9; x <= 9; x = x + 3) {
-                for (int z = -9; z <= 9; z = z + 3) {
-                    for (int y = -9; y <= 9; y = y + 3) {
-                        if (x == 0 && z == 0 && y == 0)
-                            continue;
-                        Location l = loc.clone().add(x, y, z);
-                        ClaimedResidence nr = plugin.getResidenceManager().getByLoc(l);
-                        if (nr != null && (resadmin || nr.getPermissions().has(Flags.hidden, FlagCombo.FalseOrNone)))
-                            nearby.add(nr);
+            if (loc.getWorld() != null) {
+                String worldName = loc.getWorld().getName();
+                int bx = loc.getBlockX();
+                int by = loc.getBlockY();
+                int bz = loc.getBlockZ();
+                for (int x = -9; x <= 9; x = x + 3) {
+                    for (int z = -9; z <= 9; z = z + 3) {
+                        for (int y = -9; y <= 9; y = y + 3) {
+                            if (x == 0 && z == 0 && y == 0)
+                                continue;
+                            ClaimedResidence nr = plugin.getResidenceManager().getByLoc(worldName, bx + x, by + y, bz + z);
+                            if (nr != null && (resadmin || nr.getPermissions().has(Flags.hidden, FlagCombo.FalseOrNone)))
+                                nearby.add(nr);
+                        }
                     }
                 }
             }

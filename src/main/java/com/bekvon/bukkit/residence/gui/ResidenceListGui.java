@@ -1056,7 +1056,68 @@ public class ResidenceListGui implements Listener {
             });
         }
 
-        // Row 4: Navigation
+        // Row 4: Navigation + Toolkit Quick Shortcuts
+        // Slot 28: 領地權限診斷儀
+        if (localRes != null && plugin.getToolkitGui() != null) {
+            final String liveResName = localRes.getName();
+            if (resadmin || player.hasPermission("residence.command.diagnose")) {
+                gui.addButton(new CMIGuiButton(28, buildControlItem(
+                        CMIMaterial.SPYGLASS,
+                        "&c🩺 權限診斷儀",
+                        Arrays.asList("&7掃描安全漏洞、自動化阻斷與衝突", "&7支援一鍵安全修復"))) {
+                    @Override
+                    public void click(GUIClickType type) {
+                        ClaimedResidence live = plugin.getResidenceManager().getByName(liveResName);
+                        if (live == null) {
+                            lm.Invalid_Residence.sendMessage(player);
+                            player.closeInventory();
+                            return;
+                        }
+                        boolean effAdmin = resadmin && (ResAdmin.isResAdmin(player) || plugin.getPermissionManager().isResidenceAdmin(player));
+                        plugin.getToolkitGui().openDiagnoseGui(player, live, null, effAdmin, reopenCurrentManage);
+                    }
+                });
+            }
+            // Slot 30: 即時訪客管理中心
+            if (resadmin || player.hasPermission("residence.command.visitors")) {
+                gui.addButton(new CMIGuiButton(30, buildControlItem(
+                        CMIMaterial.OAK_SIGN,
+                        "&b👥 即時訪客中心",
+                        Arrays.asList("&7查看目前在領地內的在線玩家", "&7支援請離、封鎖與設為信任"))) {
+                    @Override
+                    public void click(GUIClickType type) {
+                        ClaimedResidence live = plugin.getResidenceManager().getByName(liveResName);
+                        if (live == null) {
+                            lm.Invalid_Residence.sendMessage(player);
+                            player.closeInventory();
+                            return;
+                        }
+                        boolean effAdmin = resadmin && (ResAdmin.isResAdmin(player) || plugin.getPermissionManager().isResidenceAdmin(player));
+                        plugin.getToolkitGui().openVisitorsGui(player, live, effAdmin, 1, reopenCurrentManage);
+                    }
+                });
+            }
+            // Slot 32: 7大場景權限模板
+            if (resadmin || player.hasPermission("residence.command.preset")) {
+                gui.addButton(new CMIGuiButton(32, buildControlItem(
+                        CMIMaterial.NETHER_STAR,
+                        "&d✨ 場景權限模板",
+                        Arrays.asList("&7一鍵套用商店、農場、公會、競技場等 7 種模板"))) {
+                    @Override
+                    public void click(GUIClickType type) {
+                        ClaimedResidence live = plugin.getResidenceManager().getByName(liveResName);
+                        if (live == null) {
+                            lm.Invalid_Residence.sendMessage(player);
+                            player.closeInventory();
+                            return;
+                        }
+                        boolean effAdmin = resadmin && (ResAdmin.isResAdmin(player) || plugin.getPermissionManager().isResidenceAdmin(player));
+                        plugin.getFlagUtilManager().openResidencePresetGui(player, live, effAdmin, reopenCurrentManage);
+                    }
+                });
+            }
+        }
+
         // Slot 31: Back
         gui.addButton(new CMIGuiButton(31, buildControlItem(
                 CMIMaterial.ARROW,

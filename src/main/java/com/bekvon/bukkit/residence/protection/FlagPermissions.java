@@ -2083,6 +2083,9 @@ public class FlagPermissions {
     }
 
     public static FlagPermissions getPerms(Location loc) {
+        if (loc == null || loc.getWorld() == null) {
+            return Residence.getInstance().getWorldFlags().getPerms((World) null);
+        }
         ClaimedResidence res = Residence.getInstance().getResidenceManager().getByLoc(loc);
         if (res != null)
             return res.getPermissions();

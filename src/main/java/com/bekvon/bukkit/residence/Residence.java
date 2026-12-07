@@ -258,7 +258,23 @@ public class Residence extends JavaPlugin {
     private ResidenceListGui residenceListGui = null;
     private MarketGui marketGui = null;
     private AuctionGui auctionGui = null;
+    private com.bekvon.bukkit.residence.gui.ResidenceToolkitGui toolkitGui = null;
+    private com.bekvon.bukkit.residence.utils.ResidenceHudManager hudManager = null;
     private PlayerActivityImporter playerActivityImporter = null;
+
+    public com.bekvon.bukkit.residence.gui.ResidenceToolkitGui getToolkitGui() {
+        if (toolkitGui == null) {
+            toolkitGui = new com.bekvon.bukkit.residence.gui.ResidenceToolkitGui(this);
+        }
+        return toolkitGui;
+    }
+
+    public com.bekvon.bukkit.residence.utils.ResidenceHudManager getHudManager() {
+        if (hudManager == null) {
+            hudManager = new com.bekvon.bukkit.residence.utils.ResidenceHudManager(this);
+        }
+        return hudManager;
+    }
 
     public DatabaseStorageManager getDatabaseStorageManager() {
         return databaseStorageManager;
@@ -510,6 +526,12 @@ public class Residence extends JavaPlugin {
             }
 
             getPlayerManager().onPluginStop();
+            if (getPlayerListener() != null) {
+                getPlayerListener().shutdown();
+            }
+            if (hudManager != null) {
+                hudManager.clearAll();
+            }
             com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().clearAll();
             com.bekvon.bukkit.residence.compat.RawMessageCommand.clearAll();
 
@@ -833,6 +855,7 @@ public class Residence extends JavaPlugin {
                 pm.registerEvents(getResidenceListGui(), this);
                 pm.registerEvents(getMarketGui(), this);
                 pm.registerEvents(getAuctionGui(), this);
+                pm.registerEvents(getHudManager(), this);
                 pm.registerEvents(new AuctionProtectionListener(this), this);
                 pm.registerEvents(new CrossServerListener(this), this);
                 pm.registerEvents(getAuditManager(), this);

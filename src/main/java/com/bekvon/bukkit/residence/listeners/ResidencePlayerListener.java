@@ -136,6 +136,12 @@ public class ResidencePlayerListener implements Listener {
 
     public void reload() {
         playerTempData.clear();
+        locationChecker.start();
+    }
+
+    public void shutdown() {
+        locationChecker.stop();
+        playerTempData.clear();
     }
 
     @EventHandler
@@ -938,9 +944,6 @@ public class ResidencePlayerListener implements Listener {
         }, null, 1L);
 
         plugin.getPlayerManager().playerJoin(player);
-
-        if (ResPerm.versioncheck.hasPermission(player)) {
-        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

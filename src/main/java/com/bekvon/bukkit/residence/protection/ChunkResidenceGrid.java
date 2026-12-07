@@ -10,25 +10,32 @@ import java.util.Map;
 public final class ChunkResidenceGrid {
 
     public static final ChunkResidenceGrid EMPTY = new ChunkResidenceGrid(
-            new long[2], new ClaimedResidence[2][], 1, false, null);
+            new long[2], new ClaimedResidence[2][], 1, false, null, 0);
 
     private final long[] keys;
     private final ClaimedResidence[][] values;
     private final int mask;
     private final boolean hasZeroKey;
     private final ClaimedResidence[] zeroValue;
+    private final int chunkCount;
 
     private ChunkResidenceGrid(
             long[] keys,
             ClaimedResidence[][] values,
             int mask,
             boolean hasZeroKey,
-            ClaimedResidence[] zeroValue) {
+            ClaimedResidence[] zeroValue,
+            int chunkCount) {
         this.keys = keys;
         this.values = values;
         this.mask = mask;
         this.hasZeroKey = hasZeroKey;
         this.zeroValue = zeroValue;
+        this.chunkCount = chunkCount;
+    }
+
+    public int getChunkCount() {
+        return chunkCount;
     }
 
     public static long packChunkKey(int chunkX, int chunkZ) {
@@ -116,6 +123,7 @@ public final class ChunkResidenceGrid {
             values[slot] = list.toArray(new ClaimedResidence[0]);
         }
 
-        return new ChunkResidenceGrid(keys, values, mask, hasZero, zeroVal);
+        int totalChunks = (hasZero ? 1 : 0) + nonZeroCount;
+        return new ChunkResidenceGrid(keys, values, mask, hasZero, zeroVal, totalChunks);
     }
 }
