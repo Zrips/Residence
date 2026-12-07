@@ -1384,8 +1384,8 @@ public class ResidenceBlockListener implements Listener {
             return false;
         }
         if (Flags.dispense_cross.isGlobalyEnabled()) {
-            boolean sourceCross = sourceRes == null || sourceRes.getPermissions().has(Flags.dispense_cross, false);
-            boolean targetCross = targetRes == null || targetRes.getPermissions().has(Flags.dispense_cross, false);
+            boolean sourceCross = sourceRes == null || sourceRes.getPermissions().has(Flags.dispense_cross, true);
+            boolean targetCross = targetRes == null || targetRes.getPermissions().has(Flags.dispense_cross, true);
             if (!com.bekvon.bukkit.residence.protection.AutomationTransferPolicy.isCrossDispenseAllowed(
                     false, sourceRes != null, targetRes != null, sourceCross, targetCross)) {
                 return true;
@@ -1695,7 +1695,7 @@ public class ResidenceBlockListener implements Listener {
         if (res == null || flag == null || !flag.isGlobalyEnabled()) {
             return true;
         }
-        return res.getPermissions().has(flag, false);
+        return res.getPermissions().has(flag, true);
     }
 
     private boolean isAutomationMoveAllowed(
