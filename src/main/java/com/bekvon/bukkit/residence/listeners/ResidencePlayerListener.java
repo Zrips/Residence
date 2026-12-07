@@ -1399,8 +1399,10 @@ public class ResidencePlayerListener implements Listener {
             selectorOptions combo = plugin.getComboSelectionManager().getOrCreate(player);
             
             if (combo.isSmartToolSelection()) {
-//                if (event.getAction() == Action.LEFT_CLICK_BLOCK || event.getAction() == Action.RIGHT_CLICK_BLOCK)
+                if (event.getAction() == Action.LEFT_CLICK_BLOCK
+                        || (event.getAction() == Action.RIGHT_CLICK_BLOCK && Utils.isMainHand(event))) {
                     plugin.getSelectionManager().updateSelection(player, loc, true);
+                }
             } else {
                 if (event.getAction() == Action.LEFT_CLICK_BLOCK) {
                     plugin.getSelectionManager().placeLoc1(player, loc, true);

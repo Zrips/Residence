@@ -74,7 +74,7 @@ public class SelectionManager {
         c.addComment("Global.Selection.SmartSelect",
                 "When enabled player will not need to select two oposite corners with left and right mouse clicks",
                 "instead player can select any block and selection will be expanded/contracted based on closest corner/face");
-        setSmartSelect(c.get("Global.Selection.SmartSelect", true));
+        setSmartSelect(c.get("Global.Selection.SmartSelect", false));
 
         c.addComment("Global.Selection.IgnoreY", "By setting this to true, all selections will be made from bedrock to sky ignoring Y coordinates");
         setIgnoreY(c.get("Global.Selection.IgnoreY", false));

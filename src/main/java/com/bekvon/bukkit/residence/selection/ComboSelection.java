@@ -340,6 +340,11 @@ public class ComboSelection implements Listener {
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (!isActive())
             return;
+        if ((event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                || event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)
+                && !Utils.isMainHand(event)) {
+            return;
+        }
 
         Player player = event.getPlayer();
 

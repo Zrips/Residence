@@ -1372,6 +1372,30 @@ CommandHelp:
           Description: 查看全服領地與空間索引統計儀表板
           Info:
           - '&e用法：&6/res stats [gui|text]'
+        discord:
+          Description: 管理員 DiscordSRV 連動控制台與測試工具
+          Info:
+          - '&e用法：&6/res discord [gui|status|test|toggle] [事件]'
+        lagcheck:
+          Description: 掃描已載入區塊內的領地負載熱點（漏斗／生物／掉落物）
+          Info:
+          - '&e用法：&6/res lagcheck [gui|text|world <世界名>|alert]'
+        adminpanel:
+          Description: 開啟管理員綜合管理總台 GUI
+          Info:
+          - '&e用法：&6/res adminpanel'
+        lockdown:
+          Description: 緊急鎖定／解鎖領地（保留並可還原原旗標）
+          Info:
+          - '&e用法：&6/res lockdown [領地名|list] [原因]'
+        flagundo:
+          Description: 將領地區域旗標還原至上一次修改前狀態
+          Info:
+          - '&e用法：&6/res flagundo [領地名]'
+        flagdiff:
+          Description: 比對兩塊領地的區域旗標差異並支援一鍵同步
+          Info:
+          - '&e用法：&6/res flagdiff <領地A> <領地B> [gui|text]'
         auto:
           Info:
           - '&e用法：&6/res auto （領地名稱） （半徑）'
