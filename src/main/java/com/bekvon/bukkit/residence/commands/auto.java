@@ -26,11 +26,11 @@ import com.bekvon.bukkit.residence.protection.CuboidArea;
 import com.bekvon.bukkit.residence.selection.SelectionManager;
 import com.bekvon.bukkit.residence.selection.SelectionManager.Selection;
 
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Container.CMIVectorInt3D;
-import net.Zrips.CMILib.Container.CMIWorld;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.RawMessages.RawMessage;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIVectorInt3D;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.RawMessage;
 
 public class auto implements cmd {
 

@@ -13,8 +13,8 @@ import com.bekvon.bukkit.residence.containers.lm;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.ProtectionManager;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.ProtectionModule;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 public class SlimefunManager {
 

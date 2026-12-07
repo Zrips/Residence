@@ -21,7 +21,7 @@ import com.bekvon.bukkit.residence.persistance.YMLSaveHelper;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager.SocialState;
 
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class ResidenceGuiMetaManager {
 

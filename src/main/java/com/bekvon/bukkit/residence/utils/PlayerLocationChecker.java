@@ -10,7 +10,7 @@ import org.bukkit.entity.Player;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.playerTempData;
 
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class PlayerLocationChecker {
 

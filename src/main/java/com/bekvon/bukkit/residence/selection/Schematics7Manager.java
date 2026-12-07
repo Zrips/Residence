@@ -28,7 +28,7 @@ import com.sk89q.worldedit.regions.CuboidRegion;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import com.sk89q.worldedit.world.World;
 
-import net.Zrips.CMILib.Messages.CMIMessages;
+import com.bekvon.bukkit.residence.compat.CMIMessages;
 
 public class Schematics7Manager implements WESchematicManager {
     private Residence plugin;

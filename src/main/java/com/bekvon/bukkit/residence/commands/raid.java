@@ -17,8 +17,8 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.raid.ResidenceRaid;
 import com.bekvon.bukkit.residence.utils.TimeModifier;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Time.CMITimeManager;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMITimeManager;
 
 public class raid implements cmd {
 

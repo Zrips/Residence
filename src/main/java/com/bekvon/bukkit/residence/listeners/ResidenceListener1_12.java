@@ -20,7 +20,7 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 public class ResidenceListener1_12 implements Listener {
 

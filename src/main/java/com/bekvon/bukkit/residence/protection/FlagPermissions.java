@@ -35,13 +35,13 @@ import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.permissions.PermissionGroup;
 import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.Items.CMIMC;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Locale.LC;
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.CMIMC;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.LC;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class FlagPermissions {
 

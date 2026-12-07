@@ -20,7 +20,7 @@ import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class ResidenceListener1_08 implements Listener {
 
@@ -123,7 +123,7 @@ public class ResidenceListener1_08 implements Listener {
             if (hasItem(armor))
                 return true;
         }
-        if (net.Zrips.CMILib.Version.Version.isCurrentEqualOrHigher(net.Zrips.CMILib.Version.Version.v1_9_0)) {
+        if (com.bekvon.bukkit.residence.compat.Version.isCurrentEqualOrHigher(com.bekvon.bukkit.residence.compat.Version.v1_9_0)) {
             if (hasItem(eq.getItemInMainHand()))
                 return true;
             return hasItem(eq.getItemInOffHand());

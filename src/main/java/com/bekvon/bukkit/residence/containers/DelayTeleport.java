@@ -1,6 +1,6 @@
 package com.bekvon.bukkit.residence.containers;
 
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 public class DelayTeleport {
     private CMITask messageTask = null;

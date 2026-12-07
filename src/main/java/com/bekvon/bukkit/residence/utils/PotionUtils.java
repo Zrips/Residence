@@ -15,8 +15,8 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIActionBar;
+import com.bekvon.bukkit.residence.compat.Version;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

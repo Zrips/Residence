@@ -75,12 +75,12 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.utils.PotionUtils;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
-import net.Zrips.CMILib.Entities.CMIEntityType;
-import net.Zrips.CMILib.Items.CMIItemStack;
-import net.Zrips.CMILib.Items.CMIMC;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIActionBar;
+import com.bekvon.bukkit.residence.compat.CMIEntityType;
+import com.bekvon.bukkit.residence.compat.CMIItemStack;
+import com.bekvon.bukkit.residence.compat.CMIMC;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Version;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

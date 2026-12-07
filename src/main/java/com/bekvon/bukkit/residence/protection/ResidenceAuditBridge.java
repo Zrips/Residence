@@ -27,8 +27,8 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 import com.bekvon.bukkit.residence.storage.CleanupReclaimManager;
 import com.bekvon.bukkit.residence.storage.CleanupReclaimManager.ReclaimEntry;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 /**
  * 位於 protection 套件內的領地快照擷取與原子還原橋接器。

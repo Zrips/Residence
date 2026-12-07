@@ -23,7 +23,7 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.utils.GetTime;
 
 import me.clip.placeholderapi.PlaceholderAPI;
-import net.Zrips.CMILib.Chat.ChatFilterRule;
+import com.bekvon.bukkit.residence.compat.ChatFilterRule;
 
 public class Placeholder {
 

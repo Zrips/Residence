@@ -6,7 +6,7 @@ import org.bukkit.WorldBorder;
 
 import com.bekvon.bukkit.residence.protection.CuboidArea;
 
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class WorldBorderData {
 

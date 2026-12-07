@@ -15,7 +15,7 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
 
 public class gset implements cmd {
 

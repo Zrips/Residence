@@ -32,18 +32,18 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 import com.bekvon.bukkit.residence.protection.ResidencePermissions;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.Enchants.CMIEnchantEnum;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.GUI.CMIGui;
-import net.Zrips.CMILib.GUI.CMIGuiButton;
-import net.Zrips.CMILib.GUI.GUIManager.GUIClickType;
-import net.Zrips.CMILib.GUI.GUIManager.GUIRows;
-import net.Zrips.CMILib.Items.CMIAsyncHead;
-import net.Zrips.CMILib.Items.CMIItemStack;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.CMIEnchantEnum;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGui;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGuiButton;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIClickType;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIRows;
+import com.bekvon.bukkit.residence.compat.CMIAsyncHead;
+import com.bekvon.bukkit.residence.compat.CMIItemStack;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class FlagUtil implements Listener {
 
@@ -300,8 +300,7 @@ public class FlagUtil implements Listener {
             }
         }
 
-        // Row 6: Optional Back button + Pagination
-        gui.addPagination(pi);
+        // Row 6: Optional Back button + Pagination (add Back first so Previous shifts to slot 46)
         if (backAction != null) {
             gui.addButton(new CMIGuiButton(45, buildControlItem(
                     CMIMaterial.ARROW,
@@ -314,6 +313,7 @@ public class FlagUtil implements Listener {
                 }
             });
         }
+        gui.addPagination(pi);
 
         gui.fillEmptyButtons();
         gui.open();

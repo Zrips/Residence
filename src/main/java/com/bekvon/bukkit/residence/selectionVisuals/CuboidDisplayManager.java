@@ -22,9 +22,9 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.selection.VisualizerConfig;
 
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
-import net.Zrips.CMILib.Logs.CMIDebug;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.CMIDebug;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class CuboidDisplayManager implements Listener {
 

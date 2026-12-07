@@ -18,7 +18,7 @@ import com.bekvon.bukkit.residence.utils.Utils;
 import com.destroystokyo.paper.event.block.AnvilDamagedEvent;
 import com.destroystokyo.paper.event.entity.EntityZapEvent;
 
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.Version;
 
 import io.papermc.paper.event.block.TargetHitEvent;
 

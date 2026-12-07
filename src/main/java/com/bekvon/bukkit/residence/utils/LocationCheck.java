@@ -1,6 +1,6 @@
 package com.bekvon.bukkit.residence.utils;
 
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 public class LocationCheck {
     private boolean permissionPass = true;

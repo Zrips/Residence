@@ -13,10 +13,10 @@ import com.bekvon.bukkit.residence.containers.cmd;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Locale.LC;
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.RawMessages.RawMessageCommand;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.LC;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.RawMessageCommand;
 
 public class restore implements cmd {
 
@@ -79,7 +79,12 @@ public class restore implements cmd {
             String name = list.get(i);
             RawMessageCommand rmc = new RawMessageCommand() {
                 @Override
-                public void run(CommandSender sender) {
+                public void run(CommandSender clicker) {
+                    if (clicker instanceof Player && !clicker.hasPermission("residence.command.restore")
+                            && !Residence.getInstance().isResAdminOn(clicker)) {
+                        lm.General_NoPermission.sendMessage(clicker);
+                        return;
+                    }
                     Residence.getInstance().getSchematicManager().load(res, index);
                 }
             };

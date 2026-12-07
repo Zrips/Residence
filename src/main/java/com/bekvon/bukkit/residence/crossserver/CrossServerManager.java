@@ -42,7 +42,7 @@ import com.bekvon.bukkit.residence.storage.DatabaseStorageManager.PlayerActivity
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager.ReservationResult;
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import net.Zrips.CMILib.Colors.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
 
 public class CrossServerManager {
 

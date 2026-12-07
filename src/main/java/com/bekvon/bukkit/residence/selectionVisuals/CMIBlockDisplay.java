@@ -12,9 +12,9 @@ import org.joml.Vector3f;
 
 import com.bekvon.bukkit.residence.Residence;
 
-import net.Zrips.CMILib.Container.CMIVector3D;
-import net.Zrips.CMILib.Version.Version;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIVector3D;
+import com.bekvon.bukkit.residence.compat.Version;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class CMIBlockDisplay {
 

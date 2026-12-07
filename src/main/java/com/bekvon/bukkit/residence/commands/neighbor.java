@@ -18,7 +18,7 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
 
 /**
  * 允許指定玩家（或所有人）在此領地旁小於最小領地間距（RangeGaps）建立或擴展領地：

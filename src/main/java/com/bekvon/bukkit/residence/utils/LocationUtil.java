@@ -23,13 +23,13 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.CuboidArea;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 
-import net.Zrips.CMILib.Container.CMIWorld;
-import net.Zrips.CMILib.Items.CMIMC;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Version;
-import net.Zrips.CMILib.Version.PaperMethods.CMIChunkSnapShot;
-import net.Zrips.CMILib.Version.PaperMethods.PaperLib;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
+import com.bekvon.bukkit.residence.compat.CMIMC;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Version;
+import com.bekvon.bukkit.residence.compat.CMIChunkSnapShot;
+import com.bekvon.bukkit.residence.compat.PaperLib;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class LocationUtil {
     static Method getBlockTypeId = null;

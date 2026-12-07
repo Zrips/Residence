@@ -3,7 +3,7 @@ package com.bekvon.bukkit.residence.gui;
 import java.util.HashMap;
 import org.bukkit.inventory.ItemStack;
 
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 public class FlagData {
 

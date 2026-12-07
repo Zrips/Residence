@@ -21,7 +21,7 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager;
 
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class FileCleanUp {
 

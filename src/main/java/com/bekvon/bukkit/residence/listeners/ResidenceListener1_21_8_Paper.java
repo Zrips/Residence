@@ -22,7 +22,7 @@ import com.bekvon.bukkit.residence.utils.Utils;
 
 import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class ResidenceListener1_21_8_Paper implements Listener {
 

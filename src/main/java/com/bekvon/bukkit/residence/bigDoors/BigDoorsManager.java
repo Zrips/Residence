@@ -5,8 +5,8 @@ import java.lang.reflect.Method;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.lm;
 
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 import nl.pim16aap2.bigDoors.BigDoors;
 import nl.pim16aap2.bigDoors.compatibility.IProtectionCompat;
 import nl.pim16aap2.bigDoors.compatibility.ProtectionCompatManager;

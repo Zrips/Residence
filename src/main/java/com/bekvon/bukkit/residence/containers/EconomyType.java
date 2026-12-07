@@ -1,6 +1,6 @@
 package com.bekvon.bukkit.residence.containers;
 
-import net.Zrips.CMILib.Locale.LC;
+import com.bekvon.bukkit.residence.compat.LC;
 
 public enum EconomyType {
 

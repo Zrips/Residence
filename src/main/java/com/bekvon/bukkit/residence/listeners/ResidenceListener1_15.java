@@ -2,6 +2,7 @@ package com.bekvon.bukkit.residence.listeners;
 
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.type.Beehive;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -10,12 +11,9 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 
 import com.bekvon.bukkit.residence.Residence;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 import com.bekvon.bukkit.residence.containers.Flags;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
-
-import net.Zrips.CMILib.CMILib;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Reflections;
 
 public class ResidenceListener1_15 implements Listener {
 
@@ -56,10 +54,11 @@ public class ResidenceListener1_15 implements Listener {
         if (flag == null)
             return;
 
-        Reflections ref = CMILib.getInstance().getReflectionManager();
-
-        if (ref.getHoneyLevel(block) < ref.getMaxHoneyLevel(block)) {
-            return;
+        if (block.getBlockData() instanceof Beehive) {
+            Beehive hive = (Beehive) block.getBlockData();
+            if (hive.getHoneyLevel() < hive.getMaximumHoneyLevel()) {
+                return;
+            }
         }
 
         Player player = event.getPlayer();

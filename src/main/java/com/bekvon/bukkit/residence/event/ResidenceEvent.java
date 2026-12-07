@@ -3,8 +3,8 @@ package com.bekvon.bukkit.residence.event;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
-import net.Zrips.CMILib.Messages.CMIMessages;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIMessages;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 import java.util.concurrent.CompletableFuture;
 

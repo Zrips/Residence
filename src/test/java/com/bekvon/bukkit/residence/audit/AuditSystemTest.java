@@ -222,7 +222,7 @@ class AuditSystemTest {
                 com.bekvon.bukkit.residence.containers.Flags.nocleanup.getFlagMode());
         assertFalse(com.bekvon.bukkit.residence.containers.Flags.nocleanup.isEnabled(),
                 "nocleanup flag should be admin-only (disabled for normal players) by default");
-        assertEquals(net.Zrips.CMILib.Items.CMIMaterial.TOTEM_OF_UNDYING,
+        assertEquals(com.bekvon.bukkit.residence.compat.CMIMaterial.TOTEM_OF_UNDYING,
                 com.bekvon.bukkit.residence.containers.Flags.nocleanup.getIcon());
         assertFalse(com.bekvon.bukkit.residence.utils.FileCleanUp.isPermanentlyProtected(null));
     }

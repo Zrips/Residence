@@ -1,0 +1,7 @@
+# 保護驗證流程、合約與發版設定，避免未經審查同時修改考卷或紅線檔案
+/.agents/skills/verify/ @TW527E
+/.claude/skills/verify @TW527E
+/AGENTS.md @TW527E
+/.github/workflows/ @TW527E
+/src/main/resources/plugin.yml @TW527E
+/pom.xml @TW527E

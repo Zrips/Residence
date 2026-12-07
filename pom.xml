@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>Residence</groupId>
   <artifactId>Residence</artifactId>
-  <version>6.0.5.2</version>
+  <version>6.0.6.0</version>
   <name>Residence</name>
   
   
@@ -68,12 +68,6 @@
 		    <groupId>org.dynmap</groupId>
 		    <artifactId>dynmap-api</artifactId>
 		    <version>1.9</version>
-		</dependency>
-		<dependency>
-			<groupId>com.github.Zrips</groupId>
-			<artifactId>CMILib</artifactId>
-			<version>1.5.9.6</version>
-			<scope>provided</scope>
 		</dependency>
 		<!-- CMI -->
 		<dependency>

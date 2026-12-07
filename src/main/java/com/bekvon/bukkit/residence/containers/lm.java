@@ -12,10 +12,10 @@ import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.listenersCache.DenyMessageCache;
 import com.bekvon.bukkit.residence.listenersCache.DenyMessageCache_Legacy;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.TitleMessages.CMITitleMessage;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIActionBar;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMITitleMessage;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public enum lm {
     Invalid_Player("&cInvalid player name..."),

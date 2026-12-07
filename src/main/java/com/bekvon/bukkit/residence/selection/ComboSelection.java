@@ -21,11 +21,11 @@ import com.bekvon.bukkit.residence.containers.ResidencePlayer;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.Container.CMIVectorInt3D;
-import net.Zrips.CMILib.Cuboids.CMIBlockArea;
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIVectorInt3D;
+import com.bekvon.bukkit.residence.compat.CMIBlockArea;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class ComboSelection implements Listener {
 

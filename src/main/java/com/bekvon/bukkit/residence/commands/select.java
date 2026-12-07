@@ -23,14 +23,14 @@ import com.bekvon.bukkit.residence.protection.CuboidArea;
 import com.bekvon.bukkit.residence.selection.SelectionManager;
 import com.bekvon.bukkit.residence.selection.selectorOptions;
 
-import net.Zrips.CMILib.Container.CMIVectorInt3D;
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.GUI.CMIGui;
-import net.Zrips.CMILib.GUI.CMIGuiButton;
-import net.Zrips.CMILib.GUI.GUIManager.GUIClickType;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Locale.LC;
+import com.bekvon.bukkit.residence.compat.CMIVectorInt3D;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGui;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGuiButton;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIClickType;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.LC;
 
 public class select implements cmd {
 

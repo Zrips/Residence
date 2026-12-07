@@ -40,13 +40,13 @@ import com.bekvon.bukkit.residence.crossserver.RemoteResidenceEntry;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.GUI.CMIGui;
-import net.Zrips.CMILib.GUI.CMIGuiButton;
-import net.Zrips.CMILib.GUI.GUIManager.GUIClickType;
-import net.Zrips.CMILib.GUI.GUIManager.GUIRows;
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGui;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGuiButton;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIClickType;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIRows;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
@@ -156,12 +156,14 @@ public class AuctionGui implements Listener {
         final AuctionSort sort;
         final boolean resadmin;
         final int page;
+        final org.bukkit.inventory.Inventory inventory;
 
-        OpenViewState(AuctionFilter filter, AuctionSort sort, boolean resadmin, int page) {
+        OpenViewState(AuctionFilter filter, AuctionSort sort, boolean resadmin, int page, org.bukkit.inventory.Inventory inventory) {
             this.filter = filter;
             this.sort = sort;
             this.resadmin = resadmin;
             this.page = page;
+            this.inventory = inventory;
         }
     }
 
@@ -370,8 +372,8 @@ public class AuctionGui implements Listener {
 
         gui.addPagination(pi);
         gui.fillEmptyButtons();
-        openBrowsers.put(player.getUniqueId(), new OpenViewState(filter, sort, resadmin, pi.getCurrentPage()));
         gui.open();
+        openBrowsers.put(player.getUniqueId(), new OpenViewState(filter, sort, resadmin, pi.getCurrentPage(), gui.getInventory()));
     }
 
     /**
@@ -1083,7 +1085,11 @@ public class AuctionGui implements Listener {
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getPlayer() != null) {
-            openBrowsers.remove(event.getPlayer().getUniqueId());
+            UUID uuid = event.getPlayer().getUniqueId();
+            OpenViewState state = openBrowsers.get(uuid);
+            if (state != null && (state.inventory == null || state.inventory == event.getInventory())) {
+                openBrowsers.remove(uuid, state);
+            }
         }
     }
 

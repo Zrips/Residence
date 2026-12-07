@@ -55,7 +55,7 @@ import com.bekvon.bukkit.residence.vaultinterface.ResidenceVaultAdapter;
 import com.google.gson.Gson;
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import net.Zrips.CMILib.Colors.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 

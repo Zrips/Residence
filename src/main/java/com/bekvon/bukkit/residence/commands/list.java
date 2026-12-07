@@ -19,10 +19,10 @@ import com.bekvon.bukkit.residence.gui.ResidenceListGui.FilterMode;
 import com.bekvon.bukkit.residence.gui.ResidenceListGui.SortMode;
 import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 
-import net.Zrips.CMILib.Container.CMIWorld;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.RawMessages.RawMessage;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.RawMessage;
 
 public class list implements cmd {
 

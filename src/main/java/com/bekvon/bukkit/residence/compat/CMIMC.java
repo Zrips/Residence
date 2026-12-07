@@ -1,0 +1,33 @@
+package com.bekvon.bukkit.residence.compat;
+
+public enum CMIMC {
+    BED,
+    BOAT,
+    BUCKETANIMAL,
+    BUTTON,
+    CAKE,
+    CANDLE,
+    CANDLECAKE,
+    CARPET,
+    CHEST,
+    COPPER,
+    COPPERCHEST,
+    DAMAGECAUSING,
+    DOOR,
+    DYE,
+    FENCEGATE,
+    HARNESS,
+    HORSEARMOR,
+    MINECART,
+    NAUTILUSARMOR,
+    NOCOLLISIONBOX,
+    POTTED,
+    PRESSUREPLATE,
+    RAIL,
+    SAPLING,
+    SHELF,
+    SHULKERBOX,
+    SIGN,
+    SPAWNEGG,
+    TRAPDOOR
+}
