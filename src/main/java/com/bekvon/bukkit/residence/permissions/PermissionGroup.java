@@ -23,9 +23,9 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 import com.bekvon.bukkit.residence.selection.SelectionManager;
 
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Container.CMIWorld;
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
 
 public class PermissionGroup {
 

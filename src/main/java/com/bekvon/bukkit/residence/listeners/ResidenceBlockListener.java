@@ -83,11 +83,11 @@ import com.bekvon.bukkit.residence.protection.ResidenceManager;
 import com.bekvon.bukkit.residence.protection.WorldFlagManager;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
-import net.Zrips.CMILib.Container.CMIVectorInt3D;
-import net.Zrips.CMILib.Items.CMIMC;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIActionBar;
+import com.bekvon.bukkit.residence.compat.CMIVectorInt3D;
+import com.bekvon.bukkit.residence.compat.CMIMC;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Version;
 
 import org.jspecify.annotations.Nullable;
 

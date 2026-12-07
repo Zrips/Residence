@@ -17,8 +17,8 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.protection.PlayerManager;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.RawMessages.RawMessage;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.RawMessage;
 
 public class remove implements cmd {
 

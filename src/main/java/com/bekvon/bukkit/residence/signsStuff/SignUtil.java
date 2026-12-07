@@ -33,8 +33,8 @@ import com.bekvon.bukkit.residence.economy.rent.RentedLand;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class SignUtil {
 

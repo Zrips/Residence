@@ -24,8 +24,8 @@ import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.CuboidArea;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.PageInfo;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.PageInfo;
 
 public class TransactionManager implements MarketBuyInterface {
     private Set<ClaimedResidence> sellAmount;

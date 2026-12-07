@@ -30,12 +30,12 @@ import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagState;
 import com.bekvon.bukkit.residence.protection.ResidencePermissions;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMIText;
-import net.Zrips.CMILib.Enchants.CMIEnchantEnum;
-import net.Zrips.CMILib.GUI.CMIGuiButton;
-import net.Zrips.CMILib.GUI.GUIManager.GUIClickType;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIText;
+import com.bekvon.bukkit.residence.compat.CMIEnchantEnum;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGuiButton;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIClickType;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class setFlagInfo {
 

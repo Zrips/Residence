@@ -46,8 +46,8 @@ import com.griefcraft.scripting.event.LWCRedstoneEvent;
 import com.griefcraft.scripting.event.LWCReloadEvent;
 import com.griefcraft.scripting.event.LWCSendLocaleEvent;
 
-import net.Zrips.CMILib.Version.Version;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Version;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class ResidenceLWCListener implements Module {
 

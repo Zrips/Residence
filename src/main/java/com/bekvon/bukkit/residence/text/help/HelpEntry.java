@@ -31,11 +31,11 @@ import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMIList;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIList;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class HelpEntry {
     protected String name;

@@ -9,7 +9,7 @@ import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.CommandAnnotation;
 import com.bekvon.bukkit.residence.containers.cmd;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
 
 public class rename implements cmd {
 

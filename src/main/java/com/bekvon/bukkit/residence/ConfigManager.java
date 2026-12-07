@@ -44,15 +44,15 @@ import com.bekvon.bukkit.residence.selection.SelectionManager;
 import com.bekvon.bukkit.residence.selection.VisualizerConfig;
 import com.bekvon.bukkit.residence.storage.StorageType;
 
-import net.Zrips.CMILib.CMILib;
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMIList;
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Effects.CMIEffectManager.CMIParticle;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Locale.YmlMaker;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIList;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIParticle;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.YmlMaker;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class ConfigManager {
     protected String defaultGroup;
@@ -1280,7 +1280,7 @@ public class ConfigManager {
         c.addComment("Global.CustomContainers", "Experimental - The following settings are lists of block IDs to be used as part of the checks for the 'container' and 'use' flags when using mods.");
         List<String> pls = c.get("Global.CustomContainers", new ArrayList<String>());
         for (String one : pls) {
-            Material mat = CMILib.getInstance().getItemManager().getMaterial(one);
+            Material mat = CMIMaterial.get(one).getMaterial();
             if (mat != null)
                 customContainers.add(mat);
         }
@@ -1288,7 +1288,7 @@ public class ConfigManager {
         customBothClick.clear();
         pls = c.get("Global.CustomBothClick", new ArrayList<String>());
         for (String one : pls) {
-            Material mat = CMILib.getInstance().getItemManager().getMaterial(one);
+            Material mat = CMIMaterial.get(one).getMaterial();
             if (mat != null)
                 customBothClick.add(mat);
         }
@@ -1296,7 +1296,7 @@ public class ConfigManager {
         customRightClick.clear();
         pls = c.get("Global.CustomRightClick", new ArrayList<String>());
         for (String one : pls) {
-            Material mat = CMILib.getInstance().getItemManager().getMaterial(one);
+            Material mat = CMIMaterial.get(one).getMaterial();
             if (mat != null)
                 customRightClick.add(mat);
         }

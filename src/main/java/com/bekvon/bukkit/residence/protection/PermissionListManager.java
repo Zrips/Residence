@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.lm;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
 
 public class PermissionListManager {
 

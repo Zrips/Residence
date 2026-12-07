@@ -32,16 +32,16 @@ import com.bekvon.bukkit.residence.protection.CuboidArea;
 import com.bekvon.bukkit.residence.selectionVisuals.CuboidDisplayManager;
 import com.bekvon.bukkit.residence.selectionVisuals.CuboidDisplayType;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Container.CMIVectorInt3D;
-import net.Zrips.CMILib.Container.CMIWorld;
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
-import net.Zrips.CMILib.Effects.CMIEffect;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIActionBar;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIVectorInt3D;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.CMIEffect;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class SelectionManager {
 

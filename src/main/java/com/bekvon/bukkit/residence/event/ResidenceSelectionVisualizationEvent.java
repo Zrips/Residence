@@ -12,7 +12,7 @@ import org.bukkit.event.player.PlayerEvent;
 import com.bekvon.bukkit.residence.protection.CuboidArea;
 import com.bekvon.bukkit.residence.selectionVisuals.CuboidDisplayType;
 
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
 
 public final class ResidenceSelectionVisualizationEvent extends PlayerEvent implements Cancellable {
 

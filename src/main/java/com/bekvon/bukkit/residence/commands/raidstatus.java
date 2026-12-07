@@ -20,9 +20,9 @@ import com.bekvon.bukkit.residence.raid.RaidDefender;
 import com.bekvon.bukkit.residence.raid.ResidenceRaid;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.Time.CMITimeManager;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.CMITimeManager;
 
 public class raidstatus implements cmd {
 

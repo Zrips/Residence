@@ -18,10 +18,9 @@ import com.bekvon.bukkit.residence.event.ResidenceRaidPreStartEvent;
 import com.bekvon.bukkit.residence.event.ResidenceRaidStartEvent;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
-import net.Zrips.CMILib.CMILib;
-import net.Zrips.CMILib.BossBar.BossBarInfo;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.BossBarInfo;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 public class ResidenceRaid {
 
@@ -190,9 +189,9 @@ public class ResidenceRaid {
     }
 
     private void showBossbar(ResidencePlayer rPlayer, BarColor color, lm msg) {
-        BossBarInfo barInfo = CMILib.getInstance().getBossBarManager().getBossBar(rPlayer.getPlayer(), isUnderRaid() ? bossBarRaidIdent : bossBarPreRaidIdent);
+        com.bekvon.bukkit.residence.compat.BossBarInfo barInfo = com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().getBossBar(rPlayer.getPlayer(), isUnderRaid() ? bossBarRaidIdent : bossBarPreRaidIdent);
         if (barInfo == null) {
-            barInfo = new BossBarInfo(rPlayer.getPlayer(), isUnderRaid() ? bossBarRaidIdent : bossBarPreRaidIdent) {
+            barInfo = new com.bekvon.bukkit.residence.compat.BossBarInfo(rPlayer.getPlayer(), isUnderRaid() ? bossBarRaidIdent : bossBarPreRaidIdent) {
                 @Override
                 public void updateCycle() {
                     setTitleOfBar(msg.getMessage(getDefenders().size(), getAttackers().size()));
@@ -207,7 +206,7 @@ public class ResidenceRaid {
             barInfo.setStyle(BarStyle.SEGMENTED_20);
             barInfo.setAuto(20);
 
-            CMILib.getInstance().getBossBarManager().addBossBar(rPlayer.getPlayer(), barInfo);
+            com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().addBossBar(rPlayer.getPlayer(), barInfo);
         }
     }
 
@@ -247,17 +246,17 @@ public class ResidenceRaid {
             ResidencePlayer RPlayer = one.getValue().getPlayer();
             if (RPlayer != null) {
                 RPlayer.setLastRaidAttackTimer(System.currentTimeMillis());
-                BossBarInfo barInfo = CMILib.getInstance().getBossBarManager().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarRaidIdent);
+                com.bekvon.bukkit.residence.compat.BossBarInfo barInfo = com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarRaidIdent);
                 if (barInfo != null) {
                     barInfo.cancelAutoScheduler();
                     barInfo.remove();
-                    CMILib.getInstance().getBossBarManager().removeBossBar(RPlayer.getPlayer(), barInfo);
+                    com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().removeBossBar(RPlayer.getPlayer(), barInfo);
                 }
-                barInfo = CMILib.getInstance().getBossBarManager().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarPreRaidIdent);
+                barInfo = com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarPreRaidIdent);
                 if (barInfo != null) {
                     barInfo.cancelAutoScheduler();
                     barInfo.remove();
-                    CMILib.getInstance().getBossBarManager().removeBossBar(RPlayer.getPlayer(), barInfo);
+                    com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().removeBossBar(RPlayer.getPlayer(), barInfo);
                 }
             }
         }
@@ -265,17 +264,17 @@ public class ResidenceRaid {
         for (Entry<UUID, RaidDefender> one : getDefenders().entrySet()) {
             ResidencePlayer RPlayer = one.getValue().getPlayer();
             if (RPlayer != null) {
-                BossBarInfo barInfo = CMILib.getInstance().getBossBarManager().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarRaidIdent);
+                com.bekvon.bukkit.residence.compat.BossBarInfo barInfo = com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarRaidIdent);
                 if (barInfo != null) {
                     barInfo.cancelAutoScheduler();
                     barInfo.remove();
-                    CMILib.getInstance().getBossBarManager().removeBossBar(RPlayer.getPlayer(), barInfo);
+                    com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().removeBossBar(RPlayer.getPlayer(), barInfo);
                 }
-                barInfo = CMILib.getInstance().getBossBarManager().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarPreRaidIdent);
+                barInfo = com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().getBossBar(RPlayer.getPlayer(), ResidenceRaid.bossBarPreRaidIdent);
                 if (barInfo != null) {
                     barInfo.cancelAutoScheduler();
                     barInfo.remove();
-                    CMILib.getInstance().getBossBarManager().removeBossBar(RPlayer.getPlayer(), barInfo);
+                    com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().removeBossBar(RPlayer.getPlayer(), barInfo);
                 }
             }
         }

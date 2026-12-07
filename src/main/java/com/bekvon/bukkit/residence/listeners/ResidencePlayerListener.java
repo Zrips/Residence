@@ -106,18 +106,17 @@ import com.bekvon.bukkit.residence.utils.Teleporting;
 import com.bekvon.bukkit.residence.utils.PotionUtils;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.ActionBar.CMIActionBar;
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Container.CMIWorld;
-import net.Zrips.CMILib.Items.CMIMC;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Logs.CMIDebug;
-import net.Zrips.CMILib.TitleMessages.CMITitleMessage;
-import net.Zrips.CMILib.Util.CMIVersionChecker;
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.Version.Version;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIActionBar;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
+import com.bekvon.bukkit.residence.compat.CMIMC;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIDebug;
+import com.bekvon.bukkit.residence.compat.CMITitleMessage;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.Version;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class ResidencePlayerListener implements Listener {
 
@@ -941,7 +940,6 @@ public class ResidencePlayerListener implements Listener {
         plugin.getPlayerManager().playerJoin(player);
 
         if (ResPerm.versioncheck.hasPermission(player)) {
-            CMIVersionChecker.VersionCheck(player, 11480, plugin.getDescription());
         }
     }
 
@@ -1745,7 +1743,7 @@ public class ResidencePlayerListener implements Listener {
             subFlag = Flags.animalkilling;
 
         } else if (Flags.brush.isGlobalyEnabled() && held == CMIMaterial.BRUSH
-                && net.Zrips.CMILib.Entities.CMIEntityType.get(entity) == net.Zrips.CMILib.Entities.CMIEntityType.ARMADILLO) {
+                && com.bekvon.bukkit.residence.compat.CMIEntityType.get(entity) == com.bekvon.bukkit.residence.compat.CMIEntityType.ARMADILLO) {
             mainFlag = Flags.brush;
             subFlag = Flags.animalkilling;
 
@@ -2776,7 +2774,15 @@ public class ResidencePlayerListener implements Listener {
                 Damageable damage = player;
                 double health = damage.getHealth();
                 if (health < damage.getMaxHealth() && !player.isDead()) {
-                    player.setHealth(health + 1);
+                    com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler.runAtEntity(plugin, player, () -> {
+                        if (player.isOnline() && !player.isDead()) {
+                            double current = player.getHealth();
+                            double max = player.getMaxHealth();
+                            if (current < max) {
+                                player.setHealth(Math.min(max, current + 1));
+                            }
+                        }
+                    });
                 }
             }
         } catch (Exception ex) {
@@ -2799,7 +2805,14 @@ public class ResidencePlayerListener implements Listener {
 
                 int food = player.getFoodLevel();
                 if (food < 20 && !player.isDead()) {
-                    player.setFoodLevel(food + 1);
+                    com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler.runAtEntity(plugin, player, () -> {
+                        if (player.isOnline() && !player.isDead()) {
+                            int current = player.getFoodLevel();
+                            if (current < 20) {
+                                player.setFoodLevel(current + 1);
+                            }
+                        }
+                    });
                 }
             }
         } catch (Exception ex) {
@@ -2821,7 +2834,11 @@ public class ResidencePlayerListener implements Listener {
                 for (PotionEffect one : player.getActivePotionEffects()) {
                     PotionEffectType type = one.getType();
                     if (PotionUtils.isHarmfulEffect(type)) {
-                        player.removePotionEffect(type);
+                        com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler.runAtEntity(plugin, player, () -> {
+                            if (player.isOnline()) {
+                                player.removePotionEffect(type);
+                            }
+                        });
                     }
                 }
             }

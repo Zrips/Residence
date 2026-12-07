@@ -44,9 +44,9 @@ import com.bekvon.bukkit.residence.protection.ResidenceAuditBridge.ApplyOutcome;
 import com.bekvon.bukkit.residence.storage.DatabaseStorageManager;
 import com.bekvon.bukkit.residence.storage.StorageType;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.RawMessages.RawMessage;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.RawMessage;
 
 /**
  * 領地操作紀錄與還原管理器（類 CoreProtect 的稽核查詢、單筆或批次還原／重做、半徑內刪除領地恢復、方塊點擊檢查器）。

@@ -20,8 +20,8 @@ import com.bekvon.bukkit.residence.storage.PlayerLimitManager;
 import com.bekvon.bukkit.residence.storage.PlayerLimitManager.LimitType;
 import com.bekvon.bukkit.residence.storage.PlayerLimitManager.PlayerLimitData;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
 
 public class limit implements cmd {
 

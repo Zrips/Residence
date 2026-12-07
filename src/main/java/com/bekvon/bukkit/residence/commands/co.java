@@ -21,7 +21,7 @@ import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
 
 /**
  * 類 CoreProtect 領地歷史查詢、操作還原與半徑內領地恢復指令：

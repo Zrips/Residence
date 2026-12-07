@@ -136,13 +136,12 @@ import com.earth2me.essentials.Essentials;
 import com.residence.mcstats.Metrics;
 import com.residence.zip.ZipLibrary;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Logs.CMIDebug;
-import net.Zrips.CMILib.Util.CMIVersionChecker;
-import net.Zrips.CMILib.Version.Version;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIDebug;
+import com.bekvon.bukkit.residence.compat.Version;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 /**
  * 
@@ -511,6 +510,8 @@ public class Residence extends JavaPlugin {
             }
 
             getPlayerManager().onPluginStop();
+            com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().clearAll();
+            com.bekvon.bukkit.residence.compat.RawMessageCommand.clearAll();
 
             lm.consoleMessage("Disabled!");
         }
@@ -820,6 +821,9 @@ public class Residence extends JavaPlugin {
                 if (Version.isCurrentEqualOrHigher(Version.v26_3_0) && Version.isPaperBranch()) {
                     pm.registerEvents(new ResidenceListener26_3_Paper(this), this);
                 }
+                pm.registerEvents(new com.bekvon.bukkit.residence.compat.GUI.GuiListener(), this);
+                pm.registerEvents(com.bekvon.bukkit.residence.compat.BossBarManager.getInstance(), this);
+                pm.registerEvents(new com.bekvon.bukkit.residence.compat.RawMessageCommand.CommandListener(), this);
                 pm.registerEvents(new ResidenceBlockListener(this), this);
                 pm.registerEvents(new ContainerTransferListener(this), this);
                 pm.registerEvents(getPlayerListener(), this);
@@ -908,7 +912,6 @@ public class Residence extends JavaPlugin {
         getShopSignUtilManager().LoadSigns();
         getShopSignUtilManager().boardUpdate();
 
-        CMIVersionChecker.VersionCheck(null, 11480, this.getDescription());
         fullyLoaded = true;
     }
 

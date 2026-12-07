@@ -68,14 +68,14 @@ import com.bekvon.bukkit.residence.utils.SafeLocationCache;
 import com.bekvon.bukkit.residence.utils.Teleporting;
 import com.bekvon.bukkit.residence.utils.Utils;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
-import net.Zrips.CMILib.Locale.LC;
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.TitleMessages.CMITitleMessage;
-import net.Zrips.CMILib.Version.Version;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.LC;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.CMITitleMessage;
+import com.bekvon.bukkit.residence.compat.Version;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
 
 public class ClaimedResidence {
 

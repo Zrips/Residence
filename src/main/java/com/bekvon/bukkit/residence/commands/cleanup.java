@@ -30,8 +30,8 @@ import com.bekvon.bukkit.residence.utils.PlayerActivityImporter.ImportedEntry;
 import com.bekvon.bukkit.residence.utils.PlayerActivityImporter.MissingOwnerTarget;
 import com.bekvon.bukkit.residence.utils.PlayerActivityImporter.Source;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
 
 /**
  * 領地自動清理與保管管理指令：

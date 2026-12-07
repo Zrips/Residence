@@ -4,7 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.World.Environment;
 
-import net.Zrips.CMILib.Container.CMIWorld;
+import com.bekvon.bukkit.residence.compat.CMIWorld;
 
 public class PositionRelativeData {
 

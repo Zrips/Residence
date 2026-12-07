@@ -3,8 +3,8 @@ package com.bekvon.bukkit.residence.webmap;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMIList;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIList;
 
 class MapSettings {
     private boolean hideByDefault;

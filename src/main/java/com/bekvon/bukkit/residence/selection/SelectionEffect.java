@@ -1,7 +1,7 @@
 package com.bekvon.bukkit.residence.selection;
 
-import net.Zrips.CMILib.Effects.CMIEffect;
-import net.Zrips.CMILib.Effects.CMIEffectManager.CMIParticle;
+import com.bekvon.bukkit.residence.compat.CMIEffect;
+import com.bekvon.bukkit.residence.compat.CMIParticle;
 
 public class SelectionEffect {
 

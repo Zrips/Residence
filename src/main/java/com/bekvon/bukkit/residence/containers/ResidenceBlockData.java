@@ -11,7 +11,7 @@ import org.bukkit.block.data.type.Dispenser;
 import org.bukkit.block.data.type.Farmland;
 import org.jetbrains.annotations.NotNull;
 
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 public class ResidenceBlockData {
 

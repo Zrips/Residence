@@ -18,7 +18,7 @@ import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.CuboidArea;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
 
 public class DynWebMap extends WebMap {
 

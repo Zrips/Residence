@@ -22,8 +22,8 @@ import com.bekvon.bukkit.residence.gui.ResidenceListGui.FilterMode;
 import com.bekvon.bukkit.residence.gui.ResidenceListGui.SortMode;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 public class gui implements cmd {
 

@@ -50,15 +50,15 @@ import com.bekvon.bukkit.residence.storage.CleanupReclaimManager;
 import com.bekvon.bukkit.residence.storage.CleanupReclaimManager.ReclaimEntry;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.Zrips.CMILib.Colors.CMIChatColor;
-import net.Zrips.CMILib.Container.CMIText;
-import net.Zrips.CMILib.Container.PageInfo;
-import net.Zrips.CMILib.Enchants.CMIEnchantEnum;
-import net.Zrips.CMILib.GUI.CMIGui;
-import net.Zrips.CMILib.GUI.CMIGuiButton;
-import net.Zrips.CMILib.GUI.GUIManager.GUIClickType;
-import net.Zrips.CMILib.GUI.GUIManager.GUIRows;
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIText;
+import com.bekvon.bukkit.residence.compat.PageInfo;
+import com.bekvon.bukkit.residence.compat.CMIEnchantEnum;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGui;
+import com.bekvon.bukkit.residence.compat.GUI.CMIGuiButton;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIClickType;
+import com.bekvon.bukkit.residence.compat.GUI.GUIManager.GUIRows;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 public class ResidenceListGui implements Listener {

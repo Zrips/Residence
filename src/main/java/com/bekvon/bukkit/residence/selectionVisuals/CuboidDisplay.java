@@ -18,13 +18,13 @@ import org.bukkit.util.Vector;
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.selection.VisualizerConfig;
 
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Container.CMIVector3D;
-import net.Zrips.CMILib.Cuboids.CMIBlockArea;
-import net.Zrips.CMILib.Cuboids.CMIBlockWorldArea;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIVector3D;
+import com.bekvon.bukkit.residence.compat.CMIBlockArea;
+import com.bekvon.bukkit.residence.compat.CMIBlockWorldArea;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 public class CuboidDisplay {
 

@@ -7,9 +7,8 @@ import org.bukkit.entity.Player;
 
 import com.bekvon.bukkit.residence.containers.lm;
 
-import net.Zrips.CMILib.CMILib;
-import net.Zrips.CMILib.BossBar.BossBarInfo;
-import net.Zrips.CMILib.Colors.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.BossBarInfo;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
 
 public class selectorOptions {
 
@@ -98,7 +97,7 @@ public class selectorOptions {
             if (player == null)
                 return;
 
-            CMILib.getInstance().getBossBarManager().removeBossBar(player, "ResidenceComboSelector");
+            com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().removeBossBar(player, "ResidenceComboSelector");
             return;
         }
 
@@ -119,7 +118,7 @@ public class selectorOptions {
         bar.setTitleOfBar(getTitle());
         bar.setKeepForTicks(60 * 20);
 
-        CMILib.getInstance().getBossBarManager().addBossBar(player, bar);
+        com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().addBossBar(player, bar);
 
         updating = false;
     }

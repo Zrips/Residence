@@ -9,7 +9,7 @@ import java.util.Set;
 import com.bekvon.bukkit.residence.containers.Flags;
 import com.bekvon.bukkit.residence.containers.lm;
 
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 /**
  * 領地權限旗標分類與搜尋比對工具，供 /res set、/res pset 與管理員批量旗標選擇器共用。

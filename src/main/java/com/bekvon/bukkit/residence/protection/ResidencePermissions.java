@@ -29,7 +29,7 @@ import com.bekvon.bukkit.residence.event.ResidenceOwnerChangeEvent;
 import com.bekvon.bukkit.residence.permissions.PermissionGroup;
 import com.bekvon.bukkit.residence.permissions.PermissionManager.ResPerm;
 
-import net.Zrips.CMILib.Locale.LC;
+import com.bekvon.bukkit.residence.compat.LC;
 
 public class ResidencePermissions extends FlagPermissions {
 

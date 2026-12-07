@@ -10,7 +10,7 @@ import org.bukkit.Bukkit;
 
 import com.bekvon.bukkit.residence.Residence;
 
-import net.Zrips.CMILib.Colors.CMIChatColor;
+import com.bekvon.bukkit.residence.compat.CMIChatColor;
 
 /**
  * 透過純反射整合 DiscordSRV（選配依賴）。

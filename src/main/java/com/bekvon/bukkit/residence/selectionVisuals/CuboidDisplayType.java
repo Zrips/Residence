@@ -1,7 +1,7 @@
 package com.bekvon.bukkit.residence.selectionVisuals;
 
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Items.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
 
 public enum CuboidDisplayType {
     SELECTION(

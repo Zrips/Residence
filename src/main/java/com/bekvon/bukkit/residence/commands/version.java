@@ -11,11 +11,11 @@ import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.CommandAnnotation;
 import com.bekvon.bukkit.residence.containers.cmd;
 
-import net.Zrips.CMILib.Container.CMIText;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Locale.LC;
-import net.Zrips.CMILib.Messages.CMIMessages;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMIText;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.LC;
+import com.bekvon.bukkit.residence.compat.CMIMessages;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class version implements cmd {
 
@@ -43,17 +43,12 @@ public class version implements cmd {
         }
 
         final String buildVersion = build == null ? "" : "(" + build + ")";
-        Plugin CMILib = Bukkit.getPluginManager().getPlugin("CMILib");
-        String CMILibversion = null;
-        if (CMILib != null) {
-            CMILibversion = CMILib.getDescription().getVersion();
-        }
         String javaVersion = System.getProperty("java.version");
 
         LC.info_Spliter.sendMessage(sender);
 
         CMIMessages.sendMessage(sender, "&fResidence version: &7" + version);
-        CMIMessages.sendMessage(sender, "&fCMILib version: &7" + CMILibversion);
+        CMIMessages.sendMessage(sender, "&fCMILib mode: &7Standalone (Built-in Compat)");
         if (build != null)
             CMIMessages.sendMessage(sender, "&fServer version: &7" + CMIText.firstToUpperCase(Version.getPlatform().toString()) + buildVersion);
         CMIMessages.sendMessage(sender, "&fJava version: &7" + javaVersion);

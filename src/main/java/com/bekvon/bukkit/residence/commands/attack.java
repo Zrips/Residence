@@ -11,7 +11,7 @@ import com.bekvon.bukkit.residence.containers.cmd;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 
-import net.Zrips.CMILib.Time.CMITimeManager;
+import com.bekvon.bukkit.residence.compat.CMITimeManager;
 
 public class attack implements cmd {
 

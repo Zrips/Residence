@@ -33,10 +33,9 @@ import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
 import com.bekvon.bukkit.residence.vaultinterface.ResidenceVaultAdapter;
 
-import net.Zrips.CMILib.RawMessages.RawMessage;
-import net.Zrips.CMILib.Util.CMIVersionChecker;
-import net.Zrips.CMILib.Version.Schedulers.CMIScheduler;
-import net.Zrips.CMILib.Version.Schedulers.CMITask;
+import com.bekvon.bukkit.residence.compat.RawMessage;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 public class PermissionManager {
     protected static PermissionsInterface perms;
@@ -65,6 +64,26 @@ public class PermissionManager {
         } catch (Exception ex) {
             Logger.getLogger(PermissionManager.class.getName()).log(Level.SEVERE, null, ex);
         }
+    }
+
+    private static Integer parseNumericVersion(String version) {
+        if (version == null || version.isEmpty())
+            return null;
+        String[] parts = version.split("[^0-9]+");
+        int result = 0;
+        int count = 0;
+        for (String p : parts) {
+            if (p.isEmpty())
+                continue;
+            try {
+                result = result * 100 + Integer.parseInt(p);
+                count++;
+                if (count >= 3)
+                    break;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return count == 0 ? null : result;
     }
 
     public void startCacheClearScheduler() {
@@ -141,8 +160,8 @@ public class PermissionManager {
         PluginManager pluginManager = plugin.getServer().getPluginManager();
         Plugin pl = pluginManager.getPlugin("LuckPerms");
         if (pl != null && pl.isEnabled()) {
-            Integer ver = CMIVersionChecker.convertVersion(pl.getDescription().getVersion());
-            if (ver > 50000) {
+            Integer ver = parseNumericVersion(pl.getDescription().getVersion());
+            if (ver != null && ver > 50000) {
                 perms = new LuckPerms5Adapter();
                 lm.consoleMessage("Found LuckPerms5 Plugin!");
                 return;

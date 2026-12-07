@@ -6,13 +6,13 @@ import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.selectionVisuals.CuboidDisplayManager;
 import com.bekvon.bukkit.residence.selectionVisuals.CuboidDisplayType;
 
-import net.Zrips.CMILib.Container.CMINumber;
-import net.Zrips.CMILib.Effects.CMIEffect;
-import net.Zrips.CMILib.Effects.CMIEffectManager.CMIParticle;
-import net.Zrips.CMILib.FileHandler.ConfigReader;
-import net.Zrips.CMILib.Items.CMIMaterial;
-import net.Zrips.CMILib.Messages.CMIMessages;
-import net.Zrips.CMILib.Version.Version;
+import com.bekvon.bukkit.residence.compat.CMINumber;
+import com.bekvon.bukkit.residence.compat.CMIEffect;
+import com.bekvon.bukkit.residence.compat.CMIParticle;
+import com.bekvon.bukkit.residence.compat.ConfigReader;
+import com.bekvon.bukkit.residence.compat.CMIMaterial;
+import com.bekvon.bukkit.residence.compat.CMIMessages;
+import com.bekvon.bukkit.residence.compat.Version;
 
 public class VisualizerConfig {
 
