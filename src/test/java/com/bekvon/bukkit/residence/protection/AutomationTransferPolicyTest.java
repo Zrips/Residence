@@ -54,12 +54,17 @@ class AutomationTransferPolicyTest {
             assertTrue(twYml.contains(helpBase + ".Info"), "Missing ChineseTW Info for " + key);
         }
 
-        // Cross-border flags default to false in ResidenceDefault
-        assertFalse(flagsYml.getBoolean("Global.ResidenceDefault.hopper-cross-in"));
-        assertFalse(flagsYml.getBoolean("Global.ResidenceDefault.hopper-cross-out"));
-        assertFalse(flagsYml.getBoolean("Global.ResidenceDefault.minecart-cross-in"));
-        assertFalse(flagsYml.getBoolean("Global.ResidenceDefault.minecart-cross-out"));
-        assertFalse(flagsYml.getBoolean("Global.ResidenceDefault.dispense-cross"));
+        // Unset automation & cross-border flags default to allow (true) so existing residences do not break
+        FlagPermissions emptyPerms = new FlagPermissions();
+        for (String key : TWELVE_FLAGS) {
+            Flags flag = Flags.getFlag(key);
+            assertTrue(emptyPerms.has(flag, true), "Unset " + key + " should default to allow");
+        }
+        assertFalse(flagsYml.contains("Global.ResidenceDefault.hopper-cross-in"));
+        assertFalse(flagsYml.contains("Global.ResidenceDefault.hopper-cross-out"));
+        assertFalse(flagsYml.contains("Global.ResidenceDefault.minecart-cross-in"));
+        assertFalse(flagsYml.contains("Global.ResidenceDefault.minecart-cross-out"));
+        assertFalse(flagsYml.contains("Global.ResidenceDefault.dispense-cross"));
 
         // Creator / Rented / Trusted defaults include itemdrop & itempickup
         assertTrue(flagsYml.getBoolean("Global.CreatorDefault.itemdrop"));

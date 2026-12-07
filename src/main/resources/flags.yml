@@ -670,17 +670,12 @@ Global:
     container: false
     creeper: false
     destroy: false
-    dispense-cross: false
     explode: false
     firespread: false
     harvest: false
     hook: false
-    hopper-cross-in: false
-    hopper-cross-out: false
     ignite: false
     leash: false
-    minecart-cross-in: false
-    minecart-cross-out: false
     minecartsuction: false
     riding: false
     pistonprotection: true
