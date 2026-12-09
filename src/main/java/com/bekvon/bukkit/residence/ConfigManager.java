@@ -258,6 +258,21 @@ public class ConfigManager {
 
     private boolean enforceAreaInsideArea;
 
+    // DiscordSRV 整合與 Lag 掃描器設定
+    private boolean discordEnabled = true;
+    private String discordChannel = "residence";
+    private String discordAdminChannel = "residence-admin";
+    private boolean discordDmEnabled = true;
+    private boolean discordEventCreate = true;
+    private boolean discordEventDelete = true;
+    private boolean discordEventOwnerChange = true;
+    private boolean discordEventRaid = true;
+    private boolean discordEventLagAlert = true;
+    private boolean discordEventAdminAction = true;
+    private int discordRateLimitSeconds = 3;
+    private int lagScannerWarnScore = 50;
+    private int lagScannerCriticalScore = 120;
+
     // Raid
     public static boolean RaidEnabled = false;
     public static boolean RaidAttackerBlockBreak = false;
@@ -1465,6 +1480,25 @@ public class ConfigManager {
         auctionDiscordEnabled = c.get("Auction.Discord.Enabled", true);
         auctionDiscordChannel = c.get("Auction.Discord.Channel", "auction");
 
+        c.addComment("Discord",
+                "DiscordSRV 選配連動設定（不需在 plugin.yml 加入 softdepend，有安裝 DiscordSRV 時自動啟用）。");
+        discordEnabled = c.get("Discord.Enabled", true);
+        discordChannel = c.get("Discord.Channel", "residence");
+        discordAdminChannel = c.get("Discord.AdminChannel", "residence-admin");
+        discordDmEnabled = c.get("Discord.DirectMessage.Enabled", true);
+        discordEventCreate = c.get("Discord.Events.Create", true);
+        discordEventDelete = c.get("Discord.Events.Delete", true);
+        discordEventOwnerChange = c.get("Discord.Events.OwnerChange", true);
+        discordEventRaid = c.get("Discord.Events.Raid", true);
+        discordEventLagAlert = c.get("Discord.Events.LagAlert", true);
+        discordEventAdminAction = c.get("Discord.Events.AdminAction", true);
+        discordRateLimitSeconds = Math.max(0, c.get("Discord.RateLimitSeconds", 3));
+
+        c.addComment("LagScanner",
+                "領地負載熱點掃描器（/res lagcheck）分級門檻。");
+        lagScannerWarnScore = Math.max(10, c.get("LagScanner.WarnScore", 50));
+        lagScannerCriticalScore = Math.max(lagScannerWarnScore + 10, c.get("LagScanner.CriticalScore", 120));
+
         c.save();
         applyGlobalFlagStates();
     }
@@ -2573,6 +2607,66 @@ public class ConfigManager {
 
     public int getAuctionMaxDurationHours() {
         return auctionMaxDurationHours;
+    }
+
+    public boolean isDiscordEnabled() {
+        return discordEnabled;
+    }
+
+    public void setDiscordEnabled(boolean discordEnabled) {
+        this.discordEnabled = discordEnabled;
+    }
+
+    public String getDiscordChannel() {
+        return discordChannel;
+    }
+
+    public String getDiscordAdminChannel() {
+        return discordAdminChannel;
+    }
+
+    public boolean isDiscordDmEnabled() {
+        return discordDmEnabled;
+    }
+
+    public void setDiscordDmEnabled(boolean discordDmEnabled) {
+        this.discordDmEnabled = discordDmEnabled;
+    }
+
+    public boolean isDiscordEventCreate() {
+        return discordEventCreate;
+    }
+
+    public boolean isDiscordEventDelete() {
+        return discordEventDelete;
+    }
+
+    public boolean isDiscordEventOwnerChange() {
+        return discordEventOwnerChange;
+    }
+
+    public boolean isDiscordEventRaid() {
+        return discordEventRaid;
+    }
+
+    public boolean isDiscordEventLagAlert() {
+        return discordEventLagAlert;
+    }
+
+    public boolean isDiscordEventAdminAction() {
+        return discordEventAdminAction;
+    }
+
+    public int getDiscordRateLimitSeconds() {
+        return discordRateLimitSeconds;
+    }
+
+    public int getLagScannerWarnScore() {
+        return lagScannerWarnScore;
+    }
+
+    public int getLagScannerCriticalScore() {
+        return lagScannerCriticalScore;
     }
 
     public int getAuctionAntiSnipeSeconds() {

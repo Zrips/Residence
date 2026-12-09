@@ -305,6 +305,42 @@ permissions:
   residence.command.version:
     description: Allows to access particular command
     default: true
+  residence.command.nearby:
+    description: Allows to access nearby residence radar command and GUI
+    default: true
+  residence.command.diagnose:
+    description: Allows to access residence permission diagnostics command and GUI
+    default: true
+  residence.command.hud:
+    description: Allows to toggle real-time residence HUD display
+    default: true
+  residence.command.preset:
+    description: Allows to apply residence flag preset templates
+    default: true
+  residence.command.visitors:
+    description: Allows to view and manage online visitors inside a residence
+    default: true
+  residence.command.stats:
+    description: Allows to view residence server stats dashboard
+    default: true
+  residence.command.discord:
+    description: Allows admins to manage Residence DiscordSRV integration
+    default: op
+  residence.command.lagcheck:
+    description: Allows admins to scan loaded chunks for residence lag hotspots
+    default: op
+  residence.command.adminpanel:
+    description: Allows admins to open the Residence admin control panel GUI
+    default: op
+  residence.command.lockdown:
+    description: Allows admins and owners to emergency-lock or unlock a residence
+    default: op
+  residence.command.flagundo:
+    description: Allows reverting the last residence area flag change
+    default: true
+  residence.command.flagdiff:
+    description: Allows comparing area flags between two residences
+    default: true
   residence.command.siege:
     description: Allows to access particular command
     default: true

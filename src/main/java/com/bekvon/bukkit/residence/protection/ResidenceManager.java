@@ -132,18 +132,169 @@ public class ResidenceManager implements ResidenceInterface {
         return getByLoc(world.getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
     }
 
+    public static final class NearbyResidence {
+        private final ClaimedResidence residence;
+        private final double distance;
+        private final double dx;
+        private final double dz;
+        private final String directionArrow;
+        private final String directionName;
+
+        public NearbyResidence(ClaimedResidence residence, double distance, double dx, double dz,
+                String directionArrow, String directionName) {
+            this.residence = residence;
+            this.distance = distance;
+            this.dx = dx;
+            this.dz = dz;
+            this.directionArrow = directionArrow;
+            this.directionName = directionName;
+        }
+
+        public ClaimedResidence getResidence() {
+            return residence;
+        }
+
+        public double getDistance() {
+            return distance;
+        }
+
+        public double getDx() {
+            return dx;
+        }
+
+        public double getDz() {
+            return dz;
+        }
+
+        public String getDirectionArrow() {
+            return directionArrow;
+        }
+
+        public String getDirectionName() {
+            return directionName;
+        }
+    }
+
+    public int getTotalIndexedChunks() {
+        int total = 0;
+        for (ChunkResidenceGrid grid : fastChunkIndex.values()) {
+            total += grid.getChunkCount();
+        }
+        return total;
+    }
+
+    public List<NearbyResidence> getNearbyResidences(@Nullable Location center, int radiusBlocks, boolean includeHidden) {
+        if (center == null || center.getWorld() == null || radiusBlocks <= 0)
+            return Collections.emptyList();
+        String worldName = center.getWorld().getName();
+        ChunkResidenceGrid grid = fastChunkIndex.get(worldName);
+        if (grid == null)
+            return Collections.emptyList();
+
+        double cx = center.getX();
+        double cy = center.getY();
+        double cz = center.getZ();
+        double maxDistSq = (double) radiusBlocks * (double) radiusBlocks;
+
+        int minChunkX = (center.getBlockX() - radiusBlocks) >> 4;
+        int maxChunkX = (center.getBlockX() + radiusBlocks) >> 4;
+        int minChunkZ = (center.getBlockZ() - radiusBlocks) >> 4;
+        int maxChunkZ = (center.getBlockZ() + radiusBlocks) >> 4;
+
+        Set<ClaimedResidence> visited = new HashSet<>();
+        List<NearbyResidence> results = new ArrayList<>();
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                ClaimedResidence[] arr = grid.get(chunkX, chunkZ);
+                if (arr == null)
+                    continue;
+                for (int i = 0; i < arr.length; i++) {
+                    ClaimedResidence res = arr[i];
+                    if (res == null || !visited.add(res))
+                        continue;
+                    if (!includeHidden && !res.getPermissions().has(Flags.hidden, FlagPermissions.FlagCombo.FalseOrNone))
+                        continue;
+
+                    double bestDistSq = Double.MAX_VALUE;
+                    double bestDx = 0;
+                    double bestDz = 0;
+                    for (CuboidArea area : res.getAreaArray()) {
+                        Location low = area.getLowLocation();
+                        Location high = area.getHighLocation();
+                        double minX = Math.min(low.getBlockX(), high.getBlockX());
+                        double maxX = Math.max(low.getBlockX(), high.getBlockX()) + 1.0;
+                        double minY = Math.min(low.getBlockY(), high.getBlockY());
+                        double maxY = Math.max(low.getBlockY(), high.getBlockY()) + 1.0;
+                        double minZ = Math.min(low.getBlockZ(), high.getBlockZ());
+                        double maxZ = Math.max(low.getBlockZ(), high.getBlockZ()) + 1.0;
+
+                        double clampedX = Math.max(minX, Math.min(cx, maxX));
+                        double clampedY = Math.max(minY, Math.min(cy, maxY));
+                        double clampedZ = Math.max(minZ, Math.min(cz, maxZ));
+
+                        double dx = clampedX - cx;
+                        double dy = clampedY - cy;
+                        double dz = clampedZ - cz;
+                        double dSq = dx * dx + dy * dy + dz * dz;
+                        if (dSq < bestDistSq) {
+                            bestDistSq = dSq;
+                            bestDx = ((minX + maxX) * 0.5) - cx;
+                            bestDz = ((minZ + maxZ) * 0.5) - cz;
+                        }
+                    }
+
+                    if (bestDistSq <= maxDistSq) {
+                        String[] dir = resolveDirection(bestDx, bestDz);
+                        results.add(new NearbyResidence(res, Math.sqrt(bestDistSq), bestDx, bestDz, dir[0], dir[1]));
+                    }
+                }
+            }
+        }
+
+        results.sort((a, b) -> Double.compare(a.getDistance(), b.getDistance()));
+        return results;
+    }
+
+    public static String[] resolveDirection(double dx, double dz) {
+        if (dx * dx + dz * dz < 1.0) {
+            return new String[] { "●", "正上方/腳下" };
+        }
+        // Minecraft: +X = East, -X = West, +Z = South, -Z = North
+        double angle = Math.toDegrees(Math.atan2(dz, dx)); // 0 = East, 90 = South, -90 = North, ±180 = West
+        if (angle >= -22.5 && angle < 22.5) return new String[] { "→", "東" };
+        if (angle >= 22.5 && angle < 67.5) return new String[] { "↘", "東南" };
+        if (angle >= 67.5 && angle < 112.5) return new String[] { "↓", "南" };
+        if (angle >= 112.5 && angle < 157.5) return new String[] { "↙", "西南" };
+        if (angle >= 157.5 || angle < -157.5) return new String[] { "←", "西" };
+        if (angle >= -157.5 && angle < -112.5) return new String[] { "↖", "西北" };
+        if (angle >= -112.5 && angle < -67.5) return new String[] { "↑", "北" };
+        return new String[] { "↗", "東北" };
+    }
+
     public List<ClaimedResidence> getByChunk(Chunk chunk) {
+        List<ClaimedResidence> list = new ArrayList<ClaimedResidence>();
+        if (chunk == null)
+            return list;
+        World world = chunk.getWorld();
+        if (world == null)
+            return list;
+        String worldName = world.getName();
+        if (worldName == null)
+            return list;
+        ChunkResidenceGrid grid = fastChunkIndex.get(worldName);
+        if (grid != null) {
+            ClaimedResidence[] arr = grid.get(chunk.getX(), chunk.getZ());
+            if (arr != null) {
+                for (int i = 0; i < arr.length; i++) {
+                    if (arr[i] != null)
+                        list.add(arr[i]);
+                }
+            }
+            return list;
+        }
         chunkIndexLock.readLock().lock();
         try {
-            List<ClaimedResidence> list = new ArrayList<ClaimedResidence>();
-            if (chunk == null)
-                return list;
-            World world = chunk.getWorld();
-            if (world == null)
-                return list;
-            String worldName = world.getName();
-            if (worldName == null)
-                return list;
             if (!chunkResidences.containsKey(worldName))
                 return list;
             ChunkRef chunkRef = new ChunkRef(chunk.getX(), chunk.getZ());
@@ -163,24 +314,24 @@ public class ResidenceManager implements ResidenceInterface {
 
     @Override
     public ClaimedResidence getByName(String name) {
-        if (name == null) {
+        if (name == null || name.isEmpty()) {
             return null;
         }
-        String[] split = name.split("\\.");
-        if (split.length == 1) {
+        int dot = name.indexOf('.');
+        if (dot < 0) {
             return residences.get(name.toLowerCase());
         }
 
-        if (split.length == 0)
-            return null;
-
-        ClaimedResidence res = residences.get(split[0].toLowerCase());
-        for (int i = 1; i < split.length; i++) {
-            if (res != null) {
-                res = res.getSubzone(split[i].toLowerCase());
-            } else {
-                return null;
+        ClaimedResidence res = residences.get(name.substring(0, dot).toLowerCase());
+        int start = dot + 1;
+        while (res != null && start < name.length()) {
+            int nextDot = name.indexOf('.', start);
+            String part = nextDot < 0 ? name.substring(start) : name.substring(start, nextDot);
+            res = res.getSubzone(part.toLowerCase());
+            if (nextDot < 0) {
+                break;
             }
+            start = nextDot + 1;
         }
         return res;
     }

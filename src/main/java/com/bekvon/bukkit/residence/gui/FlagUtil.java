@@ -323,71 +323,44 @@ public class FlagUtil implements Listener {
      * 領地整體權限（/res set）一鍵預設組選擇器。
      */
     public void openResidencePresetGui(Player player, ClaimedResidence res, boolean resadmin, Runnable backAction) {
-        if (player == null || !player.isOnline() || res == null)
+        boolean effAdmin = resadmin && (com.bekvon.bukkit.residence.containers.ResAdmin.isResAdmin(player)
+                || plugin.getPermissionManager().isResidenceAdmin(player));
+        if (player != null && !effAdmin && !player.hasPermission("residence.command.preset")) {
+            lm.General_NoPermission.sendMessage(player);
             return;
+        }
+        CMIGui gui = buildResidencePresetGui(player, res, effAdmin, backAction);
+        if (gui != null) {
+            gui.open();
+        }
+    }
+
+    public CMIGui buildResidencePresetGui(Player player, ClaimedResidence res, boolean resadmin, Runnable backAction) {
+        if (player == null || res == null)
+            return null;
 
         CMIGui gui = new CMIGui(player);
         gui.setTitle(CMIChatColor.translate(lm.Gui_Flags_Preset_ResTitle.getMessage(res.getName())));
-        gui.setInvSize(GUIRows.r3);
+        gui.setInvSize(GUIRows.r4);
 
-        // Slot 10: 公開參觀
-        gui.addButton(new CMIGuiButton(10, buildControlItem(
-                CMIMaterial.OAK_DOOR,
-                lm.Gui_Flags_Preset_ResPublicName.getMessage(),
-                lm.Gui_Flags_Preset_ResPublicLore.getMessageList(),
-                false)) {
-            @Override
-            public void click(GUIClickType type) {
-                applyResidencePreset(player, res, "public", resadmin);
-                if (backAction != null)
-                    backAction.run();
-            }
-        });
+        addPresetBtn(gui, 10, CMIMaterial.OAK_DOOR, lm.Gui_Flags_Preset_ResPublicName.getMessage(),
+                lm.Gui_Flags_Preset_ResPublicLore.getMessageList(), player, res, "public", resadmin, backAction);
+        addPresetBtn(gui, 11, CMIMaterial.IRON_DOOR, lm.Gui_Flags_Preset_ResPrivateName.getMessage(),
+                lm.Gui_Flags_Preset_ResPrivateLore.getMessageList(), player, res, "private", resadmin, backAction);
+        addPresetBtn(gui, 12, CMIMaterial.EMERALD, lm.Gui_Flags_Preset_ResShopName.getMessage(),
+                lm.Gui_Flags_Preset_ResShopLore.getMessageList(), player, res, "shop", resadmin, backAction);
+        addPresetBtn(gui, 13, CMIMaterial.HOPPER, "&a⚙ 生電／紅石農場",
+                Arrays.asList("&7開啟漏斗/礦車/投擲器傳輸與紅石", "&7維持防破壞與防苦力怕"), player, res, "farm", resadmin, backAction);
+        addPresetBtn(gui, 14, CMIMaterial.SHIELD, "&b🛡 公會共享基地",
+                Arrays.asList("&7關閉 PvP 與爆炸蔓延", "&7開啟開門/按鈕/傳送，搭配成員權限"), player, res, "guild", resadmin, backAction);
+        addPresetBtn(gui, 15, CMIMaterial.IRON_SWORD, "&c⚔ PvP 競技場",
+                Arrays.asList("&7開啟 PvP 與傷敵互動，保持地形防破壞", "&7適合對戰活動與練習場"), player, res, "arena", resadmin, backAction);
+        addPresetBtn(gui, 16, CMIMaterial.ITEM_FRAME, "&e🏛 展示博物館",
+                Arrays.asList("&7開放參觀傳送，嚴格鎖定容器/踩踏/火焰/爆炸", "&7適合展示館與打卡建築"), player, res, "museum", resadmin, backAction);
+        addPresetBtn(gui, 22, CMIMaterial.MILK_BUCKET, lm.Gui_Flags_Preset_ResResetName.getMessage(),
+                lm.Gui_Flags_Preset_ResResetLore.getMessageList(), player, res, "reset", resadmin, backAction);
 
-        // Slot 12: 私人領地
-        gui.addButton(new CMIGuiButton(12, buildControlItem(
-                CMIMaterial.IRON_DOOR,
-                lm.Gui_Flags_Preset_ResPrivateName.getMessage(),
-                lm.Gui_Flags_Preset_ResPrivateLore.getMessageList(),
-                false)) {
-            @Override
-            public void click(GUIClickType type) {
-                applyResidencePreset(player, res, "private", resadmin);
-                if (backAction != null)
-                    backAction.run();
-            }
-        });
-
-        // Slot 14: 公共商店
-        gui.addButton(new CMIGuiButton(14, buildControlItem(
-                CMIMaterial.EMERALD,
-                lm.Gui_Flags_Preset_ResShopName.getMessage(),
-                lm.Gui_Flags_Preset_ResShopLore.getMessageList(),
-                false)) {
-            @Override
-            public void click(GUIClickType type) {
-                applyResidencePreset(player, res, "shop", resadmin);
-                if (backAction != null)
-                    backAction.run();
-            }
-        });
-
-        // Slot 16: 還原預設旗標
-        gui.addButton(new CMIGuiButton(16, buildControlItem(
-                CMIMaterial.MILK_BUCKET,
-                lm.Gui_Flags_Preset_ResResetName.getMessage(),
-                lm.Gui_Flags_Preset_ResResetLore.getMessageList(),
-                false)) {
-            @Override
-            public void click(GUIClickType type) {
-                applyResidencePreset(player, res, "reset", resadmin);
-                if (backAction != null)
-                    backAction.run();
-            }
-        });
-
-        // Slot 22: Back
-        gui.addButton(new CMIGuiButton(22, buildControlItem(
+        gui.addButton(new CMIGuiButton(31, buildControlItem(
                 CMIMaterial.ARROW,
                 lm.Gui_Button_Back_Name.getMessage(),
                 null,
@@ -402,7 +375,28 @@ public class FlagUtil implements Listener {
         });
 
         gui.fillEmptyButtons();
-        gui.open();
+        return gui;
+    }
+
+    private void addPresetBtn(CMIGui gui, int slot, CMIMaterial mat, String name, List<String> lore,
+            Player player, ClaimedResidence res, String key, boolean resadmin, Runnable backAction) {
+        final String resName = res.getName();
+        gui.addButton(new CMIGuiButton(slot, buildControlItem(mat, name, lore, false)) {
+            @Override
+            public void click(GUIClickType type) {
+                boolean effAdmin = resadmin && (com.bekvon.bukkit.residence.containers.ResAdmin.isResAdmin(player)
+                        || plugin.getPermissionManager().isResidenceAdmin(player));
+                ClaimedResidence live = plugin.getResidenceManager().getByName(resName);
+                if (live == null) {
+                    lm.Invalid_Residence.sendMessage(player);
+                    player.closeInventory();
+                    return;
+                }
+                applyResidencePreset(player, live, key, effAdmin);
+                if (backAction != null)
+                    backAction.run();
+            }
+        });
     }
 
     /**
@@ -529,28 +523,84 @@ public class FlagUtil implements Listener {
             return false;
         }
         switch (presetKey.toLowerCase()) {
-        case "public":
-            perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.use.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.door.toString(), FlagState.TRUE, resadmin, false);
-            lm.Gui_Flags_Preset_Applied.sendMessage(actor, lm.Gui_Flags_Preset_ResPublicName.getMessage(), res.getName());
-            return true;
-        case "private":
-            perms.setFlag(actor, Flags.tp.toString(), FlagState.FALSE, resadmin, false);
-            perms.setFlag(actor, Flags.build.toString(), FlagState.FALSE, resadmin, false);
-            perms.setFlag(actor, Flags.container.toString(), FlagState.FALSE, resadmin, false);
-            perms.setFlag(actor, Flags.use.toString(), FlagState.FALSE, resadmin, false);
-            lm.Gui_Flags_Preset_Applied.sendMessage(actor, lm.Gui_Flags_Preset_ResPrivateName.getMessage(), res.getName());
-            return true;
-        case "shop":
-            perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.use.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.trade.toString(), FlagState.TRUE, resadmin, false);
-            perms.setFlag(actor, Flags.shop.toString(), FlagState.TRUE, resadmin, false);
-            lm.Gui_Flags_Preset_Applied.sendMessage(actor, lm.Gui_Flags_Preset_ResShopName.getMessage(), res.getName());
-            return true;
+        case "public": {
+            boolean ok = perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.use.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.door.toString(), FlagState.TRUE, resadmin, false);
+            notifyPresetResult(actor, lm.Gui_Flags_Preset_ResPublicName.getMessage(), res.getName(), ok);
+            return ok;
+        }
+        case "private": {
+            boolean ok = perms.setFlag(actor, Flags.tp.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.build.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.container.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.use.toString(), FlagState.FALSE, resadmin, false);
+            notifyPresetResult(actor, lm.Gui_Flags_Preset_ResPrivateName.getMessage(), res.getName(), ok);
+            return ok;
+        }
+        case "shop": {
+            boolean ok = perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.use.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.trade.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.shop.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.pvp.toString(), FlagState.FALSE, resadmin, false);
+            notifyPresetResult(actor, lm.Gui_Flags_Preset_ResShopName.getMessage(), res.getName(), ok);
+            return ok;
+        }
+        case "farm": {
+            boolean ok = perms.setFlag(actor, Flags.build.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.container.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.hopper_pickup.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.hopper_in.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.hopper_out.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.hopper_cross_in.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.hopper_cross_out.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.minecart_pickup.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.minecart_in.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.minecart_out.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.dispense.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.piston.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.creeper.toString(), FlagState.FALSE, resadmin, false);
+            notifyPresetResult(actor, "生電／紅石農場", res.getName(), ok);
+            return ok;
+        }
+        case "guild": {
+            boolean ok = perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.door.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.button.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.pvp.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.tnt.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.creeper.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.firespread.toString(), FlagState.FALSE, resadmin, false);
+            notifyPresetResult(actor, "公會共享基地", res.getName(), ok);
+            return ok;
+        }
+        case "arena": {
+            boolean ok = perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.pvp.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.build.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.destroy.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.tnt.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.creeper.toString(), FlagState.FALSE, resadmin, false);
+            notifyPresetResult(actor, "PvP 競技場", res.getName(), ok);
+            return ok;
+        }
+        case "museum": {
+            boolean ok = perms.setFlag(actor, Flags.tp.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.move.toString(), FlagState.TRUE, resadmin, false)
+                    & perms.setFlag(actor, Flags.build.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.container.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.trample.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.firespread.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.explode.toString(), FlagState.FALSE, resadmin, false)
+                    & perms.setFlag(actor, Flags.pvp.toString(), FlagState.FALSE, resadmin, false);
+            notifyPresetResult(actor, "展示博物館", res.getName(), ok);
+            return ok;
+        }
         case "reset":
             if (!resadmin && res.getRaid().isRaidInitialized()) {
                 lm.Raid_noFlagChange.sendMessage(actor);
@@ -566,6 +616,14 @@ public class FlagUtil implements Listener {
             return true;
         default:
             return false;
+        }
+    }
+
+    private void notifyPresetResult(Player actor, String presetDisplay, String resName, boolean allSucceeded) {
+        if (allSucceeded) {
+            lm.Gui_Flags_Preset_Applied.sendMessage(actor, presetDisplay, resName);
+        } else {
+            actor.sendMessage(CMIChatColor.translate("&e[模板] 已套用部分「" + presetDisplay + "」設定至 &6" + resName + " &e（部分旗標因權限或防護規則而略過）"));
         }
     }
 

@@ -11,40 +11,55 @@ import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.playerTempData;
 
 import com.bekvon.bukkit.residence.compat.Schedulers.CMIScheduler;
+import com.bekvon.bukkit.residence.compat.Schedulers.CMITask;
 
 public class PlayerLocationChecker {
 
-    private final ArrayDeque<UUID> queue = new ArrayDeque<>();
+    private volatile ArrayDeque<UUID> queue = new ArrayDeque<>();
+    private CMITask task;
 
     public PlayerLocationChecker() {
     }
 
     public void start() {
-        CMIScheduler.scheduleSyncRepeatingTask(Residence.getInstance(), () -> tick(), 1L, 1L);
+        stop();
+        queue = new ArrayDeque<>();
+        task = CMIScheduler.scheduleSyncRepeatingTask(Residence.getInstance(), () -> tick(), 1L, 1L);
+    }
+
+    public void stop() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
     }
 
     private void tick() {
-        if (queue.isEmpty()) {
+        ArrayDeque<UUID> q = this.queue;
+        if (q.isEmpty()) {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                queue.add(p.getUniqueId());
+                q.add(p.getUniqueId());
+            }
+            if (q.isEmpty()) {
+                return;
             }
         }
 
         // Increase cycle count if we have more players online to avoid delays between
         // checks, which should happen no less than once every second for each player
-        int cycles = ((queue.size() - 1) / 20) + 1;
+        int cycles = ((q.size() - 1) / 20) + 1;
 
         for (int i = 0; i < cycles; i++)
-            poolNextPlayer();
+            poolNextPlayer(q);
 
     }
 
-    private boolean poolNextPlayer() {
+    private boolean poolNextPlayer(ArrayDeque<UUID> q) {
 
-        if (queue.isEmpty())
+        if (q.isEmpty())
             return false;
 
-        UUID uuid = queue.poll();
+        UUID uuid = q.poll();
         if (uuid == null)
             return true;
 
@@ -64,8 +79,7 @@ public class PlayerLocationChecker {
 
         playerData.setLastCheck(System.currentTimeMillis());
 
-        Location scheduledLoc = player.getLocation();
-        CMIScheduler.runAtLocation(Residence.getInstance(), scheduledLoc, () -> {
+        CMIScheduler.runAtEntity(Residence.getInstance(), player, () -> {
 
             if (player == null || !player.isOnline())
                 return;

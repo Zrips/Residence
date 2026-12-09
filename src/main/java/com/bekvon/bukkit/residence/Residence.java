@@ -258,7 +258,55 @@ public class Residence extends JavaPlugin {
     private ResidenceListGui residenceListGui = null;
     private MarketGui marketGui = null;
     private AuctionGui auctionGui = null;
+    private com.bekvon.bukkit.residence.gui.ResidenceToolkitGui toolkitGui = null;
+    private com.bekvon.bukkit.residence.utils.ResidenceHudManager hudManager = null;
+    private com.bekvon.bukkit.residence.discord.ResidenceDiscordManager discordManager = null;
+    private com.bekvon.bukkit.residence.protection.ResidenceLockdownManager lockdownManager = null;
+    private com.bekvon.bukkit.residence.protection.FlagSnapshotManager flagSnapshotManager = null;
+    private com.bekvon.bukkit.residence.gui.AdminToolsGui adminToolsGui = null;
     private PlayerActivityImporter playerActivityImporter = null;
+
+    public com.bekvon.bukkit.residence.gui.ResidenceToolkitGui getToolkitGui() {
+        if (toolkitGui == null) {
+            toolkitGui = new com.bekvon.bukkit.residence.gui.ResidenceToolkitGui(this);
+        }
+        return toolkitGui;
+    }
+
+    public com.bekvon.bukkit.residence.utils.ResidenceHudManager getHudManager() {
+        if (hudManager == null) {
+            hudManager = new com.bekvon.bukkit.residence.utils.ResidenceHudManager(this);
+        }
+        return hudManager;
+    }
+
+    public com.bekvon.bukkit.residence.discord.ResidenceDiscordManager getDiscordManager() {
+        if (discordManager == null) {
+            discordManager = new com.bekvon.bukkit.residence.discord.ResidenceDiscordManager(this);
+        }
+        return discordManager;
+    }
+
+    public com.bekvon.bukkit.residence.protection.ResidenceLockdownManager getLockdownManager() {
+        if (lockdownManager == null) {
+            lockdownManager = new com.bekvon.bukkit.residence.protection.ResidenceLockdownManager(this);
+        }
+        return lockdownManager;
+    }
+
+    public com.bekvon.bukkit.residence.protection.FlagSnapshotManager getFlagSnapshotManager() {
+        if (flagSnapshotManager == null) {
+            flagSnapshotManager = new com.bekvon.bukkit.residence.protection.FlagSnapshotManager();
+        }
+        return flagSnapshotManager;
+    }
+
+    public com.bekvon.bukkit.residence.gui.AdminToolsGui getAdminToolsGui() {
+        if (adminToolsGui == null) {
+            adminToolsGui = new com.bekvon.bukkit.residence.gui.AdminToolsGui(this);
+        }
+        return adminToolsGui;
+    }
 
     public DatabaseStorageManager getDatabaseStorageManager() {
         return databaseStorageManager;
@@ -510,6 +558,18 @@ public class Residence extends JavaPlugin {
             }
 
             getPlayerManager().onPluginStop();
+            if (getPlayerListener() != null) {
+                getPlayerListener().shutdown();
+            }
+            if (hudManager != null) {
+                hudManager.clearAll();
+            }
+            if (lockdownManager != null) {
+                lockdownManager.clearAll();
+            }
+            if (flagSnapshotManager != null) {
+                flagSnapshotManager.clearAll();
+            }
             com.bekvon.bukkit.residence.compat.BossBarManager.getInstance().clearAll();
             com.bekvon.bukkit.residence.compat.RawMessageCommand.clearAll();
 
@@ -833,6 +893,9 @@ public class Residence extends JavaPlugin {
                 pm.registerEvents(getResidenceListGui(), this);
                 pm.registerEvents(getMarketGui(), this);
                 pm.registerEvents(getAuctionGui(), this);
+                pm.registerEvents(getHudManager(), this);
+                pm.registerEvents(getDiscordManager(), this);
+                pm.registerEvents(getFlagSnapshotManager(), this);
                 pm.registerEvents(new AuctionProtectionListener(this), this);
                 pm.registerEvents(new CrossServerListener(this), this);
                 pm.registerEvents(getAuditManager(), this);

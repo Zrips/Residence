@@ -100,6 +100,7 @@ import com.bekvon.bukkit.residence.selection.SelectionManager;
 import com.bekvon.bukkit.residence.selection.VisualizerConfig;
 import com.bekvon.bukkit.residence.selection.selectorOptions;
 import com.bekvon.bukkit.residence.signsStuff.Signs;
+import com.bekvon.bukkit.residence.utils.BedRuleCompat;
 import com.bekvon.bukkit.residence.utils.GetTime;
 import com.bekvon.bukkit.residence.utils.PlayerLocationChecker;
 import com.bekvon.bukkit.residence.utils.Teleporting;
@@ -135,6 +136,12 @@ public class ResidencePlayerListener implements Listener {
     }
 
     public void reload() {
+        playerTempData.clear();
+        locationChecker.start();
+    }
+
+    public void shutdown() {
+        locationChecker.stop();
         playerTempData.clear();
     }
 
@@ -938,9 +945,6 @@ public class ResidencePlayerListener implements Listener {
         }, null, 1L);
 
         plugin.getPlayerManager().playerJoin(player);
-
-        if (ResPerm.versioncheck.hasPermission(player)) {
-        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -1396,8 +1400,10 @@ public class ResidencePlayerListener implements Listener {
             selectorOptions combo = plugin.getComboSelectionManager().getOrCreate(player);
             
             if (combo.isSmartToolSelection()) {
-//                if (event.getAction() == Action.LEFT_CLICK_BLOCK || event.getAction() == Action.RIGHT_CLICK_BLOCK)
+                if (event.getAction() == Action.LEFT_CLICK_BLOCK
+                        || (event.getAction() == Action.RIGHT_CLICK_BLOCK && Utils.isMainHand(event))) {
                     plugin.getSelectionManager().updateSelection(player, loc, true);
+                }
             } else {
                 if (event.getAction() == Action.LEFT_CLICK_BLOCK) {
                     plugin.getSelectionManager().placeLoc1(player, loc, true);
@@ -1643,7 +1649,7 @@ public class ResidencePlayerListener implements Listener {
         CMIMaterial material = CMIMaterial.get(block.getType());
         World world = block.getWorld();
         if (material.containsCriteria(CMIMC.BED)) {
-            return !world.isBedWorks();
+            return BedRuleCompat.willBedExplode(world);
         }
         if (material != CMIMaterial.RESPAWN_ANCHOR || !Version.isCurrentEqualOrHigher(Version.v1_16_0))
             return false;

@@ -1,0 +1,8 @@
+{
+  "name": "residence-verify-e2e",
+  "private": true,
+  "description": "Residence verify skill 真實玩家 E2E 機器人（僅供 paper-smoke.sh --e2e 使用）",
+  "dependencies": {
+    "mineflayer": "4.39.0"
+  }
+}
