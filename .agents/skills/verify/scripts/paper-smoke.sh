@@ -9,6 +9,7 @@ cd "$REPO_ROOT"
 
 MODE="yaml"
 TAG="main"
+E2E=0
 PAPER_VERSION="${PAPER_VERSION:-1.21.8}"
 CMILIB_JAR="${CMILIB_JAR:-$HOME/.m2/repository/com/github/Zrips/CMILib/1.5.9.6/CMILib-1.5.9.6.jar}"
 PAPER_CACHE_DIR="${PAPER_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/residence-verify}"
@@ -27,8 +28,13 @@ while [[ $# -gt 0 ]]; do
       PAPER_VERSION="${2:-}"
       shift 2
       ;;
+    --e2e)
+      E2E=1
+      shift
+      ;;
     -h|--help)
-      echo "用法: $0 [--mode yaml|mariadb] [--tag <name>] [--paper-version <ver>]"
+      echo "用法: $0 [--mode yaml|mariadb] [--tag <name>] [--paper-version <ver>] [--e2e]"
+      echo "  --e2e  額外啟動 mineflayer 真實玩家機器人，操作新增指令與 GUI 並做點擊巡檢"
       exit 0
       ;;
     *)
@@ -70,13 +76,17 @@ NET_NAME="res-verify-net-${RUN_ID}"
 PAPER_CTN="${PREFIX}-paper"
 DB_CTN="${PREFIX}-db"
 REDIS_CTN="${PREFIX}-redis"
+BOT_CTN="${PREFIX}-bot"
+BOT_NAME="ResBot"
+E2E_DIR="$REPO_ROOT/.agents/skills/verify/scripts/e2e"
+E2E_NODE_IMAGE="${E2E_NODE_IMAGE:-node:22-alpine}"
 TMP_DIR="/tmp/${PREFIX}"
 TMP_DATA="${TMP_DIR}/data"
 
 cleanup() {
   local rc=$?
   set +e
-  for ctn in "$PAPER_CTN" "$DB_CTN" "$REDIS_CTN"; do
+  for ctn in "$BOT_CTN" "$PAPER_CTN" "$DB_CTN" "$REDIS_CTN"; do
     docker rm -f "$ctn" >/dev/null 2>&1 || true
   done
   docker network rm "$NET_NAME" >/dev/null 2>&1 || true
@@ -97,7 +107,7 @@ fi
 
 start_paper() {
   local extra_args=()
-  if [[ "$MODE" == "mariadb" ]]; then
+  if [[ "$MODE" == "mariadb" || "$E2E" -eq 1 ]]; then
     extra_args+=(--network "$NET_NAME")
   fi
   docker rm -f "$PAPER_CTN" >/dev/null 2>&1 || true
@@ -114,7 +124,7 @@ start_paper() {
     -e RCON_PASSWORD=verifyrcon \
     -e LEVEL_TYPE=flat \
     -e GENERATE_STRUCTURES=false \
-    -e ALLOW_NETHER=false \
+    -e ALLOW_NETHER="$([[ "$E2E" -eq 1 ]] && echo true || echo false)" \
     -e ALLOW_END=false \
     -e SPAWN_PROTECTION=0 \
     -e VIEW_DISTANCE=4 \
@@ -220,7 +230,92 @@ assert_plugins_loaded() {
   fi
 }
 
-echo "[INFO] 啟動 Residence 真實 Paper 冒煙測試 (mode=$MODE, tag=$TAG, paper=$PAPER_VERSION, run_id=$RUN_ID)"
+# RCON 指令輸出必須符合指定 regex，否則判定失敗
+assert_rcon_contains() {
+  local cmd="$1"
+  local pattern="$2"
+  run_rcon "$cmd"
+  if ! grep -qE "$pattern" <<<"$RCON_LAST_OUT"; then
+    echo "[FAIL] RCON '$cmd' 輸出未符合 /$pattern/" >&2
+    exit 1
+  fi
+  echo "  [PASS] $cmd"
+}
+
+# 新增指令的 Console 端冒煙（不需玩家與領地）
+console_new_commands_smoke() {
+  echo "[INFO] === 新增指令 Console 冒煙 ==="
+  assert_rcon_contains "res stats" "全服統計"
+  assert_rcon_contains "res lagcheck" "LagCheck|負載"
+  assert_rcon_contains "res discord status" "DiscordSRV 狀態"
+  assert_rcon_contains "res lockdown list" "緊急鎖定清單"
+}
+
+# 真實玩家 E2E：mineflayer 機器人連入同一隔離網路，建立領地並操作新增指令 / GUI
+run_player_e2e() {
+  echo "[INFO] === 真實玩家 E2E (mineflayer, $BOT_NAME) ==="
+  local pkg_hash deps_dir
+  pkg_hash="$(sha256sum "$E2E_DIR/package.json" | cut -c1-12)"
+  deps_dir="$PAPER_CACHE_DIR/e2e-deps-$pkg_hash"
+  if [[ ! -d "$deps_dir/node_modules/mineflayer" ]]; then
+    echo "[INFO] 安裝 E2E 依賴至 $deps_dir"
+    mkdir -p "$deps_dir"
+    cp "$E2E_DIR/package.json" "$deps_dir/package.json"
+    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/.npm \
+      -v "$deps_dir:/deps" -w /deps "$E2E_NODE_IMAGE" \
+      npm install --no-audit --no-fund --omit=dev --loglevel=error
+  fi
+
+  docker run -d --name "$BOT_CTN" --network "$NET_NAME" --user "$(id -u):$(id -g)" \
+    -v "$deps_dir:/deps:ro" -v "$E2E_DIR:/e2e:ro" \
+    -e NODE_PATH=/deps/node_modules -e MC_HOST="$PAPER_CTN" -e MC_VERSION="$PAPER_VERSION" \
+    -e BOT_NAME="$BOT_NAME" -e E2E_FUZZ="${E2E_FUZZ:-1}" \
+    "$E2E_NODE_IMAGE" node /e2e/bot.js >/dev/null
+
+  local waited=0
+  until docker logs "$BOT_CTN" 2>&1 | grep -q "READY_FOR_OP"; do
+    if [[ "$(docker inspect -f '{{.State.Running}}' "$BOT_CTN" 2>/dev/null)" != "true" ]] || (( waited >= 90 )); then
+      echo "[FAIL] E2E 機器人未能連入伺服器：" >&2
+      docker logs --tail 60 "$BOT_CTN" >&2 || true
+      exit 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  run_rcon "op $BOT_NAME"
+
+  waited=0
+  while [[ "$(docker inspect -f '{{.State.Running}}' "$BOT_CTN" 2>/dev/null)" == "true" ]]; do
+    if (( waited >= 900 )); then
+      echo "[FAIL] E2E 機器人 900s 內未結束" >&2
+      docker logs --tail 80 "$BOT_CTN" >&2 || true
+      exit 1
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  local bot_rc
+  bot_rc="$(docker inspect -f '{{.State.ExitCode}}' "$BOT_CTN")"
+  docker logs "$BOT_CTN" 2>&1 | grep '^\[E2E\]' | sed 's/^/  /'
+  if [[ "$bot_rc" != "0" ]]; then
+    echo "[FAIL] E2E 機器人結束碼 $bot_rc" >&2
+    exit 1
+  fi
+  docker rm -f "$BOT_CTN" >/dev/null 2>&1 || true
+
+  echo "[INFO] === E2E 後 Console 端對真實領地的指令檢查 ==="
+  assert_rcon_contains "res diagnose e2eA" "領地診斷報告"
+  assert_rcon_contains "res visitors e2eA" "領地訪客"
+  assert_rcon_contains "res flagdiff e2eA e2eB" "旗標比對"
+  assert_rcon_contains "res flagundo e2eA" "旗標復原"
+  echo "[PASS] 真實玩家 E2E 全部通過"
+}
+
+echo "[INFO] 啟動 Residence 真實 Paper 冒煙測試 (mode=$MODE, tag=$TAG, paper=$PAPER_VERSION, e2e=$E2E, run_id=$RUN_ID)"
+
+if [[ "$MODE" == "yaml" && "$E2E" -eq 1 ]]; then
+  docker network create "$NET_NAME" >/dev/null
+fi
 
 if [[ "$MODE" == "yaml" ]]; then
   start_paper
@@ -235,6 +330,10 @@ if [[ "$MODE" == "yaml" ]]; then
   run_rcon "resreload"
   run_rcon "res co"
   run_rcon "res auction"
+  console_new_commands_smoke
+  if [[ "$E2E" -eq 1 ]]; then
+    run_player_e2e
+  fi
 
   stop_paper_gracefully
   cp "$TMP_DATA/logs/latest.log" "$TMP_DIR/boot1.log"
@@ -327,6 +426,10 @@ run_rcon "resadmin reload config"
 run_rcon "resreload"
 run_rcon "res co"
 run_rcon "res auction"
+console_new_commands_smoke
+if [[ "$E2E" -eq 1 ]]; then
+  run_player_e2e
+fi
 
 TABLES="$(docker exec "$DB_CTN" mariadb -uresidence -pverifypass residence -N -e "SHOW TABLES;")"
 echo "[INFO] MariaDB 已建立資料表："
