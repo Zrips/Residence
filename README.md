@@ -37,9 +37,9 @@ Residence is available via JitPack (https://jitpack.io/), making integration int
 ### Add the dependency:
 ```xml
 <dependency>
-    <groupId>com.github.Zrips</groupId>
+    <groupId>Residence</groupId>
     <artifactId>Residence</artifactId>
-    <version>6.0.0.1</version>
+    <version>6.0.7.0</version>
     <scope>provided</scope>
 </dependency>
 ```

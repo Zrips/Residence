@@ -76,7 +76,7 @@ bash .agents/skills/verify/scripts/check-jar.sh
 
 | 功能面向 | 驗證指令 / 檢查項目 | 預期結果 |
 |---|---|---|
-| 插件啟動與依賴載入 | RCON `plugins` | 同時列出 `CMILib` 與 `Residence`（綠字啟用），日誌無 `Circular plugin loading` 或 `NoClassDefFoundError` |
+| 插件啟動與依賴載入 | RCON `plugins` | RCON plugins 要列出 `Residence`，而且不可列出 `CMILib`（輸出含 `CMILib` 就失敗，沒有 `Residence` 也失敗），日誌無 `Circular plugin loading` 或 `NoClassDefFoundError` |
 | 核心版本與旗標查詢 | RCON `res version`、`res flags`、`res listall` | 正常回傳版本與清單，無 `Unhandled exception executing command` |
 | 熱重載穩定性 | RCON `resadmin reload config`、`resreload` | 正常完成重載，無 NPE 或背景任務重複註冊異常 |
 | 拍賣與稽核指令入口 | RCON `res auction`、`res co` | 指令可解析並回應（Console 提示或幫助訊息），無例外堆疊 |
@@ -87,7 +87,7 @@ bash .agents/skills/verify/scripts/check-jar.sh
 
 ## Step 3｜真實 Paper 系統啟動、Healthcheck、日誌檢查與強制清理
 
-本專案使用 Docker 啟動完全隔離的真實 Paper `1.21.8`（`itzg/minecraft-server:java25`）+ 本機快取 `CMILib-1.5.9.6.jar`，搭配 `--mode yaml` 或 `--mode mariadb`（含 `mariadb:11.8` + `redis:7` 雙重開機）：
+本專案使用 Docker 啟動完全隔離的真實 Paper `1.21.8`（`itzg/minecraft-server:java25`）。Paper 1.21.8 的冒煙驗證仍要求本機有 `CMILib-1.5.9.6.jar`，但伺服器不會載入它。搭配 `--mode yaml` 或 `--mode mariadb`（含 `mariadb:11.8` + `redis:7` 雙重開機）：
 
 ```bash
 # YAML 模式（一般保護、指令、旗標、GUI、資源改動）
