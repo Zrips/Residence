@@ -8,14 +8,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.inventory.EntityEquipment;
-import org.bukkit.inventory.EquipmentSlot;
 
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.Flags;
-import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
-import com.bekvon.bukkit.residence.protection.FlagPermissions.FlagCombo;
 import com.bekvon.bukkit.residence.utils.Utils;
 
 import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
@@ -24,7 +20,7 @@ import net.Zrips.CMILib.Version.Version;
 
 public class ResidenceListener1_21_8_Paper implements Listener {
 
-    private Residence plugin;
+    private final Residence plugin;
 
     public ResidenceListener1_21_8_Paper(Residence plugin) {
         this.plugin = plugin;
@@ -43,50 +39,47 @@ public class ResidenceListener1_21_8_Paper implements Listener {
     public static boolean shouldCancelKnockBack(Entity victim, Entity pushedBy) {
         Player attackerPlayer = Utils.getPlayerSource(pushedBy);
 
-        if (victim instanceof ArmorStand) {
-            return shouldDeny(victim, attackerPlayer, Flags.destroy, null);
-        }
-        if (victim instanceof Boat || victim instanceof Minecart) {
-            return shouldDeny(victim, attackerPlayer, Flags.vehicledestroy, null);
-        }
         if (victim instanceof Player) {
             // Monster-on-player knockback doesn't need to check Flags.pvp
-            // Skip the check when players knock themselves back (e.g., by Wind Charges)
-            if (attackerPlayer == null || attackerPlayer == victim) {
+            if (!Flags.pvp.isGlobalyEnabled() || attackerPlayer == null) {
                 return false;
             }
-            if (FlagPermissions.has(attackerPlayer.getLocation(), Flags.pvp, FlagCombo.OnlyFalse)
-                    || FlagPermissions.has(victim.getLocation(), Flags.pvp, FlagCombo.OnlyFalse)) {
-                lm.Flag_Deny.sendMessage(attackerPlayer, Flags.pvp);
-                return true;
+            return ResidenceEntityListener.shouldDenyPlayerDamagePlayer(attackerPlayer, (Player) victim);
+        }
+
+        Flags mainFlag = null;
+        Flags subFlag = null;
+
+        if (victim instanceof ArmorStand) {
+            mainFlag = Flags.destroy;
+
+        } else if (victim instanceof Boat || victim instanceof Minecart) {
+            mainFlag = Flags.vehicledestroy;
+
+        } else if (Utils.isAnimal(victim)) {
+            // SulfurCube containing blocks are immune to damage
+            // Use Flags.push instead of Flags.animalkilling on Paper 26.2+
+            // to ensure consistent push flag behavior for SulfurCube
+            if (Version.isCurrentEqualOrHigher(Version.v26_2_0) && Version.isPaperBranch()
+                    && ResidenceListener26_2_Paper.isSulfurCubeHoldingBlock(victim)) {
+                mainFlag = Flags.push;
+                subFlag = Flags.animalkilling;
+                // SulfurCube without blocks still checks Flags.animalkilling
+            } else {
+                mainFlag = Flags.animalkilling;
+
             }
+        } else if (Utils.isMonster(victim)) {
+            mainFlag = Flags.mobkilling;
+
+        }
+        if (mainFlag == null || !mainFlag.isGlobalyEnabled()) {
             return false;
         }
-        if (Utils.isAnimal(victim)) {
-            // SulfurCube containing blocks doesn't take damage
-            // preferentially uses Flags.push instead on Paper 26.2+
-            if (Version.isCurrentEqualOrHigher(Version.v26_2_0) && Version.isPaperBranch()
-                    && victim instanceof org.bukkit.entity.SulfurCube) {
-
-                EntityEquipment equipment = ((org.bukkit.entity.SulfurCube) victim).getEquipment();
-                // Check if SulfurCube has a block inside
-                if (equipment != null && !equipment.getItem(EquipmentSlot.BODY).isEmpty()) {
-                    return shouldDeny(victim, attackerPlayer, Flags.push, Flags.animalkilling);
-                }
-                // SulfurCube without blocks still checks Flags.animalkilling
-            }
-            return shouldDeny(victim, attackerPlayer, Flags.animalkilling, null);
-        }
-        if (Utils.isMonster(victim)) {
-            return shouldDeny(victim, attackerPlayer, Flags.mobkilling, null);
-        }
-        return false;
+        return shouldDeny(victim, attackerPlayer, mainFlag, subFlag);
     }
 
     private static boolean shouldDeny(Entity victim, Player attackerPlayer, Flags mainFlag, Flags subFlag) {
-        if (!mainFlag.isGlobalyEnabled()) {
-            return false;
-        }
         if (attackerPlayer != null) {
 
             return FlagPermissions.shouldDenyAndNotify(attackerPlayer, victim, mainFlag, subFlag);

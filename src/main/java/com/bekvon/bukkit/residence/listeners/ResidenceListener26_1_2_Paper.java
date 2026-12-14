@@ -33,7 +33,7 @@ public class ResidenceListener26_1_2_Paper implements Listener {
         }
         Player player = (Player) entity;
 
-        if (FlagPermissions.shouldDenyAndNotify(player, player, Flags.lunge, null)) {
+        if (FlagPermissions.shouldDenyAndNotify(player, Flags.lunge)) {
             event.setCancelled(true);
         }
     }
