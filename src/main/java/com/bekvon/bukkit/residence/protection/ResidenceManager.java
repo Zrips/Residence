@@ -1284,7 +1284,7 @@ public class ResidenceManager implements ResidenceInterface {
 
         int numCores = Runtime.getRuntime().availableProcessors();
 
-        numCores = CMINumber.clamp(numCores, 1, numCores - 1);
+        numCores = Math.max(1, numCores - 1);
 
         executorService = Executors.newFixedThreadPool(numCores);
         batchSize = (int) Math.ceil(root.entrySet().size() / (double) numCores);
