@@ -350,6 +350,23 @@ Language:
     - '&2Levým klikem povolíš'
     - '&cPravým klikem zakážeš'
     - '&eShift + levým klikem odstraníš'
+    Back: '&eZpět na kategorie'
+    CategoryFlags: '&7Počet vlajek: &e%1'
+    Category:
+      General: Obecné
+      Workstations: Pracovní bloky
+      Redstone: Redstone a automatizace
+      Blocks: Interakce s bloky
+      Items: Předměty a schopnosti
+      Entities: Interakce s entitami
+      Vehicles: Vozidla
+      Spawning: Spawn a drop mobů
+      Combat: Boj a poškození
+      Explosions: Výbuchy a ničení
+      Players: Efekty hráčů
+      Environment: Prostředí
+      Display: 'Čas, počasí a zobrazení'
+      Other: Ostatní
   InformationPage:
     TopLine: '&e---< &a %1 &e >---'
     Page: '&e-----< &6%1 &e>-----'
@@ -1557,7 +1574,7 @@ CommandHelp:
         reload:
           Description: Aktualizovat soubory config,lang,groups,flags
           Info:
-          - '&ePoužití: &6/res reload [config/lang/groups/flags]'
+          - '&ePoužití: &6/res reload [config/lang/groups/flags/gui]'
         setowner:
           Description: Změnit vlastníka residence.
           Info:

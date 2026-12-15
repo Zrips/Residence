@@ -415,6 +415,23 @@ Language:
     - '&2ЛКМ, щоб увімкнути'
     - '&cПКМ, щоб вимкнути'
     - '&eShift + ЛКМ, щоб видалити'
+    Back: '&eНазад до категорій'
+    CategoryFlags: '&7Прапорів: &e%1'
+    Category:
+      General: Основні
+      Workstations: Робочі блоки
+      Redstone: Редстоун та автоматизація
+      Blocks: Взаємодія з блоками
+      Items: Предмети та здібності
+      Entities: Взаємодія з істотами
+      Vehicles: Транспорт
+      Spawning: Поява та здобич мобів
+      Combat: Бій та шкода
+      Explosions: Вибухи та руйнування
+      Players: Ефекти гравців
+      Environment: Довкілля
+      Display: 'Час, погода та відображення'
+      Other: Інше
   InformationPage:
     Top: '&e___/ &a %1 - %2 &e \___'
     TopSingle: '&e___/ &a %1 &e \___'
@@ -1689,7 +1706,7 @@ CommandHelp:
           Description: Покажіть місце проживання, в якому ви зараз перебуваєте.
         reload:
           Info:
-          - '&eВикористання: &6/res reload [config/lang/groups/flags]'
+          - '&eВикористання: &6/res reload [config/lang/groups/flags/gui]'
           Description: перезавантажити файли перекладу, або конфігурації
         leaveraid:
           Info:

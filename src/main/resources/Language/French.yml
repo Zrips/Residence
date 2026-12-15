@@ -309,6 +309,23 @@ Language:
     - '&2Clic gauche pour activer'
     - '&cClic droit pour desactiver'
     - '&eShift + clic gauche pour supprimer'
+    Back: '&eRetour aux catégories'
+    CategoryFlags: '&7Flags : &e%1'
+    Category:
+      General: Général
+      Workstations: Blocs utilitaires
+      Redstone: Redstone et automatisation
+      Blocks: Interaction avec les blocs
+      Items: Objets et capacités
+      Entities: Interaction avec les entités
+      Vehicles: Véhicules
+      Spawning: Apparition et butin des mobs
+      Combat: Combat et dégâts
+      Explosions: Explosions et destructions
+      Players: Effets sur les joueurs
+      Environment: Environnement
+      Display: 'Temps, météo et affichage'
+      Other: Autres
   InformationPage:
     TopLine: '&e---< &a %1 &e >---'
     Page: '&e-----< %1 >-----'

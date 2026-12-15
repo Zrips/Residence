@@ -389,6 +389,23 @@ Language:
     - '&2Левый клик, чтобы включить'
     - '&cПравый клик, чтобы выключить'
     - '&eШифт+Левый клик, чтобы удалить'
+    Back: '&eНазад к категориям'
+    CategoryFlags: '&7Флагов: &e%1'
+    Category:
+      General: Основные
+      Workstations: Рабочие блоки
+      Redstone: Редстоун и автоматизация
+      Blocks: Взаимодействие с блоками
+      Items: Предметы и способности
+      Entities: Взаимодействие с существами
+      Vehicles: Транспорт
+      Spawning: Спавн и добыча с мобов
+      Combat: Бой и урон
+      Explosions: Взрывы и разрушения
+      Players: Эффекты игроков
+      Environment: Окружение
+      Display: 'Время, погода и отображение'
+      Other: Прочее
   InformationPage:
     TopLine: '&e---< &a %1 &e >---'
     Page: '&e-----< &6%1 &e>-----'
@@ -1726,7 +1743,7 @@ CommandHelp:
         reload:
           Description: перезагрузить lang или файлы конфигурации
           Info:
-          - '&eПишите: &6/res reload [config/lang/groups/flags]'
+          - '&eПишите: &6/res reload [config/lang/groups/flags/gui]'
         setowner:
           Description: Сменить владельца резиденции
           Info:

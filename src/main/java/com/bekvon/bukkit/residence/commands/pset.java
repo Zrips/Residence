@@ -151,7 +151,10 @@ public class pset implements cmd {
                 return;
             }
 
-            Residence.getInstance().getFlagUtilManager().openPsetFlagGui(player, target, residence, resadmin, 1);
+            if (Residence.getInstance().getConfigManager().useFlagGUICategories())
+                Residence.getInstance().getFlagUtilManager().openPsetFlagCategoryGui(player, target, residence, resadmin);
+            else
+                Residence.getInstance().getFlagUtilManager().openPsetFlagGui(player, target, residence, resadmin, 1);
 
         });
     }

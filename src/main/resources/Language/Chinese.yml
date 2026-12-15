@@ -417,6 +417,23 @@ Language:
     - '&eShift+左键单击清除'
     Flag:
       NameColor: '&7'
+    Back: '&e返回分类'
+    CategoryFlags: '&7权限数量: &e%1'
+    Category:
+      General: 基本与管理
+      Workstations: 功能方块
+      Redstone: 红石与自动化
+      Blocks: 方块互动与采集
+      Items: 物品与能力
+      Entities: 生物互动
+      Vehicles: 载具
+      Spawning: 生物生成与掉落
+      Combat: 战斗与伤害
+      Explosions: 爆炸与生物破坏
+      Players: 玩家状态
+      Environment: 环境与方块变化
+      Display: 时间、天气与显示
+      Other: 其他
   InformationPage:
     TopLine: '&e---< &a %1 &e >---'
     Page: '&e-----< &6%1 &e>-----'

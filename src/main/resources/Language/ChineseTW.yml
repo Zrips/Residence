@@ -409,6 +409,23 @@ Language:
     - '&2點擊左鍵以啟用'
     - '&c點擊右鍵以停用'
     - '&eShift 鍵 + 點擊左鍵以變更為未設定'
+    Back: '&e返回分類'
+    CategoryFlags: '&7權限數量：&e%1'
+    Category:
+      General: 基本與管理
+      Workstations: 功能方塊
+      Redstone: 紅石與自動化
+      Blocks: 方塊互動與採集
+      Items: 物品與能力
+      Entities: 生物互動
+      Vehicles: 載具
+      Spawning: 生物生成與掉落
+      Combat: 戰鬥與傷害
+      Explosions: 爆炸與生物破壞
+      Players: 玩家狀態
+      Environment: 環境與方塊變化
+      Display: 時間、天氣與顯示
+      Other: 其他
   InformationPage:
     Top: '&e___/ &a %1 - %2 &e \___'
     TopSingle: '&e___/ &a %1 &e \___'
@@ -1607,7 +1624,7 @@ CommandHelp:
               - 從領地聊天頻道內踢出玩家
         reload:
           Info:
-          - '&e用法：&6/res reload [config/lang/groups/flags]'
+          - '&e用法：&6/res reload [config/lang/groups/flags/gui]'
           Description: 重新載入語言或設定檔案
         remove:
           Info:

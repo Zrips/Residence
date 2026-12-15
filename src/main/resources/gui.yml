@@ -1,0 +1,152 @@
+# Layout of the flag GUI opened with /res set and /res pset
+# Use /res reload gui to apply changes
+#
+# Everything in this file is optional. Remove a line to use its default look and the text from your language file
+#
+# Slots are counted from 0, left to right and top to bottom:
+#    0  1  2  3  4  5  6  7  8
+#    9 10 11 12 13 14 15 16 17
+#   18 19 20 21 22 23 24 25 26
+#   27 28 29 30 31 32 33 34 35
+#   36 37 38 39 40 41 42 43 44
+#   45 46 47 48 49 50 51 52 53
+# They can be written as one slot (49), a range ('0-44'), several of them ('19-25,28-34') or a list ([45, 46, 47])
+#
+# Options which can be used for every button, decoration and background:
+#   Item: BRICKS                        Same format as Global.FlagGui in flags.yml, including player heads
+#   Amount: 1                           From 1 to 99
+#   Name: '&e[name]'
+#   Lore:
+#   - '&7First line'
+#   CustomModelData: 1001               Number, text or true/false. Use a list to set more than one, like [1001, 'icon']
+#                                       Servers older than 1.21.4 only support one number
+#   ItemModel: 'namespace:path'         1.21.2+
+#   TooltipStyle: 'namespace:path'      1.21.2+
+#   Glow: true                          true or false
+#   HideTooltip: true                   1.20.5+
+#
+# Variables for titles, names and lore:
+#   Everywhere:                         [residence] [player]
+#   Titles, page buttons, decorations:  [title] [category] [page] [pages] [total]
+#   Category buttons:                   [name] [count]
+#   Flag buttons:                       [name] [flag] [state] [description] [actions]
+#                                       [description] and [actions] can take more than one line
+
+# First page, where player picks flag category. Only used when Global.GUI.Categories is enabled in config.yml
+Categories:
+  Rows: 6
+  # Title: '[title]'
+  # Slots which are filled with categories in order. Categories without available flags are skipped
+  Slots: '19-25,28-34'
+  # Look of every category
+  Default: {}
+  #  Name: '&e[name]'
+  #  Lore:
+  #  - '&7Flags: &e[count]'
+  # Look of one category. Add Slot to keep it in the same place
+  Buttons:
+    General:
+      Item: BRICKS
+    Workstations:
+      Item: CRAFTING_TABLE
+    Redstone:
+      Item: REDSTONE
+    Blocks:
+      Item: WHEAT
+    Items:
+      Item: ENDER_PEARL
+    Entities:
+      Item: LEAD
+    Vehicles:
+      Item: MINECART
+    Spawning:
+      Item: SPAWNER
+    Combat:
+      Item: BOW
+    Explosions:
+      Item: TNT
+    Players:
+      Item: GOLDEN_APPLE
+    Environment:
+      Item: WATER_BUCKET
+    Display:
+      Item: CLOCK
+    Other:
+      Item: PAPER
+  # Page buttons are only shown when there is more than one page
+  PreviousPage:
+    Enabled: true
+    Slot: 45
+  PageInfo:
+    Enabled: true
+    Slot: 49
+  NextPage:
+    Enabled: true
+    Slot: 53
+  # Fills all empty slots. Add Slots to only fill some of them
+  Background:
+    Enabled: true
+    # Item: BLACK_STAINED_GLASS_PANE
+  # Additional items without any action
+  Decorations: {}
+  #  Info:
+  #    Slots: 4
+  #    Item: OAK_SIGN
+  #    Name: '&e[residence]'
+
+# Page with flags
+Flags:
+  Rows: 6
+  # Title: '[title] - [category]'
+  # Slots which are filled with flags in order
+  Slots: '0-44'
+  # Look of every flag. Enabled, Disabled and Unset can be used to change it by flag state
+  Default: {}
+  #  Name: '&7[name]'
+  #  Lore:
+  #  - '&7State: [state]'
+  #  - '&e[description]'
+  #  - '[actions]'
+  #  Enabled:
+  #    Item: LIME_DYE
+  #  Disabled:
+  #    Item: RED_DYE
+  #  Unset:
+  #    Item: GRAY_DYE
+  # Look of one flag. Use Slot and Page to keep it in the same place
+  Buttons: {}
+  #  build:
+  #    Slot: 10
+  #    Page: 1
+  #    Item: BRICKS
+  #    Enabled:
+  #      CustomModelData: 1002
+  # Only shown when player came from the category page
+  Back:
+    Enabled: true
+    Slot: 49
+    Item: ARROW
+  PreviousPage:
+    Enabled: true
+    Slot: 45
+  PageInfo:
+    Enabled: true
+    # Next to the Back button, or in its place when there is none
+    # Slot: 50
+  NextPage:
+    Enabled: true
+    Slot: 53
+  Background:
+    Enabled: true
+    # Item: BLACK_STAINED_GLASS_PANE
+  Decorations: {}
+
+# Changes for only one of the commands. Same structure as above, for example:
+# Pset:
+#   Flags:
+#     Title: '&8[player]'
+#     Back:
+#       Slot: 48
+# Set is used by /res set and Pset by /res pset
+Set: {}
+Pset: {}
