@@ -56,6 +56,10 @@ public class reload implements cmd {
             FlagPermissions.initValidFlags();
             CMIMessages.sendMessage(sender, plugin.getPrefix() + " Reloaded flags file.");
             return true;
+        case "gui":
+            plugin.getFlagUtilManager().loadLayout();
+            CMIMessages.sendMessage(sender, plugin.getPrefix() + " Reloaded gui file.");
+            return true;
         }
         return false;
     }
@@ -64,7 +68,7 @@ public class reload implements cmd {
     public void getLocale() {
         ConfigReader c = Residence.getInstance().getLocaleManager().getLocaleConfig();
         c.get("Description", "reload lanf or config files");
-        c.get("Info", Arrays.asList("&eUsage: &6/res reload [config/lang/groups/flags]"));
-        LocaleManager.addTabCompleteMain(this, "config%%lang%%groups%%flags");
+        c.get("Info", Arrays.asList("&eUsage: &6/res reload [config/lang/groups/flags/gui]"));
+        LocaleManager.addTabCompleteMain(this, "config%%lang%%groups%%flags%%gui");
     }
 }

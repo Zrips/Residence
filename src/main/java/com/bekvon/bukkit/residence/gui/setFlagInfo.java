@@ -23,6 +23,7 @@ import org.bukkit.attribute.AttributeModifier;
 
 import com.bekvon.bukkit.residence.Residence;
 import com.bekvon.bukkit.residence.containers.Flags;
+import com.bekvon.bukkit.residence.containers.ResidencePlayer;
 import com.bekvon.bukkit.residence.containers.lm;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import com.bekvon.bukkit.residence.protection.FlagPermissions;
@@ -42,7 +43,8 @@ public class setFlagInfo {
     private Player player;
     private UUID targetPlayer = null;
     private LinkedHashMap<Flags, List<String>> description = new LinkedHashMap<Flags, List<String>>();
-    private List<CMIGuiButton> buttons = new ArrayList<CMIGuiButton>();
+    private Map<Flags, List<String>> plainDescription = new EnumMap<Flags, List<String>>(Flags.class);
+    private Map<String, CMIGuiButton> buttons = new LinkedHashMap<String, CMIGuiButton>();
     private boolean admin = false;
     private FlagCategory category = null;
     private Map<FlagCategory, Integer> categories = new EnumMap<FlagCategory, Integer>(FlagCategory.class);
@@ -76,6 +78,14 @@ public class setFlagInfo {
 
     public Player getPlayer() {
         return this.player;
+    }
+
+    public String getType() {
+        return this.targetPlayer == null ? "Set" : "Pset";
+    }
+
+    public String getTargetName() {
+        return this.targetPlayer == null ? this.player.getName() : ResidencePlayer.getName(this.targetPlayer);
     }
 
     public FlagCategory getCategory() {
@@ -119,7 +129,28 @@ public class setFlagInfo {
             }
             lore.add(ChatColor.YELLOW + sentence);
             description.put(flag, lore);
+            plainDescription.put(flag, getPlainDescription(flag));
         }
+    }
+
+    private static List<String> getPlainDescription(Flags flag) {
+        List<String> lines = new ArrayList<String>();
+        for (String line : flag.getDesc().split("\n")) {
+            if (ChatColor.stripColor(line).trim().isEmpty())
+                continue;
+            StringBuilder sentence = new StringBuilder();
+            int words = 0;
+            for (String word : line.trim().split(" +")) {
+                if (words == 6) {
+                    lines.add(sentence.toString());
+                    sentence.setLength(0);
+                    words = 0;
+                }
+                sentence.append(words++ == 0 ? "" : " ").append(word);
+            }
+            lines.add(sentence.toString());
+        }
+        return lines;
     }
 
     public void recalculate() {
@@ -174,11 +205,9 @@ public class setFlagInfo {
 
         String cmdPrefix = admin ? "resadmin" : "res";
 
-        int i = 0;
         for (Entry<String, Object> one : permMap.entrySet()) {
-            i = i > 44 ? 0 : i;
 
-            CMIGuiButton button = new CMIGuiButton(i, updateLook(one.getKey())) {
+            CMIGuiButton button = new CMIGuiButton(updateLook(one.getKey())) {
                 @Override
                 public void click(GUIClickType type) {
                     String command = "true";
@@ -211,8 +240,7 @@ public class setFlagInfo {
                 }
             };
             button.hideItemFlags();
-            buttons.add(button);
-            i++;
+            buttons.put(one.getKey(), button);
         }
 
     }
@@ -271,12 +299,9 @@ public class setFlagInfo {
         String targetPlayerName = targetPlayer == null ? "" : " " + targetPlayer;
         String cmdPrefix = admin ? "resadmin" : "res";
 
-        int i = 0;
         for (Entry<String, Object> one : permMap.entrySet()) {
 
-            i = i > 44 ? 0 : i;
-
-            CMIGuiButton button = new CMIGuiButton(i, updateLook(one.getKey())) {
+            CMIGuiButton button = new CMIGuiButton(updateLook(one.getKey())) {
                 @Override
                 public void click(GUIClickType type) {
                     String command = "true";
@@ -310,15 +335,15 @@ public class setFlagInfo {
                 }
 
             };
-            i++;
-
             button.hideItemFlags();
-            buttons.add(button);
+            buttons.put(one.getKey(), button);
         }
 
     }
 
     private ItemStack updateLook(String flagName) {
+
+        String flagId = flagName;
 
         Boolean have = null;
         ResidencePermissions fp = this.residence.getPermissions();
@@ -373,11 +398,14 @@ public class setFlagInfo {
         MiscInfoMeta.setDisplayName(lm.Gui_Flag_NameColor.getMessage() + CMIText.firstToUpperCase(flagName));
         List<String> lore = new ArrayList<String>();
         String variable = "";
+        String stateName = "Unset";
         switch (state) {
         case FALSE:
+            stateName = "Disabled";
             variable = lm.General_False.getMessage();
             break;
         case TRUE:
+            stateName = "Enabled";
             variable = lm.General_True.getMessage();
             break;
         case NEITHER:
@@ -394,10 +422,17 @@ public class setFlagInfo {
             MiscInfoMeta.setAttributeModifiers(HashMultimap.<Attribute, AttributeModifier>create());
         miscInfo.setItemMeta(MiscInfoMeta);
 
-        return miscInfo;
+        return Residence.getInstance().getFlagUtilManager().getLayout().apply(getType(), miscInfo,
+                GuiLayout.variables("name", CMIText.firstToUpperCase(flagName), "flag", flagId, "state", variable, "residence", residence.getName(), "player", getTargetName(),
+                        "description", flag == null ? new ArrayList<String>() : plainDescription.get(flag), "actions", lm.Gui_Actions.getMessageList()),
+                "Flags.Buttons." + flagId + "." + stateName, "Flags.Buttons." + flagId, "Flags.Default." + stateName, "Flags.Default");
+    }
+
+    public Map<String, CMIGuiButton> getFlagButtons() {
+        return buttons;
     }
 
     public List<CMIGuiButton> getButtons() {
-        return buttons;
+        return new ArrayList<CMIGuiButton>(buttons.values());
     }
 }

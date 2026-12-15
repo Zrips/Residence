@@ -54,6 +54,7 @@ import com.bekvon.bukkit.residence.economy.EssentialsEcoAdapter;
 import com.bekvon.bukkit.residence.economy.TransactionManager;
 import com.bekvon.bukkit.residence.economy.rent.RentManager;
 import com.bekvon.bukkit.residence.gui.FlagUtil;
+import com.bekvon.bukkit.residence.gui.GuiLayout;
 import com.bekvon.bukkit.residence.itemlist.WorldItemManager;
 import com.bekvon.bukkit.residence.listeners.CrackShotListener;
 import com.bekvon.bukkit.residence.listeners.ResidenceBlockListener;
@@ -389,6 +390,9 @@ public class Residence extends JavaPlugin {
             }
             if (!new File(dataFolder, "groups.yml").isFile()) {
                 this.writeDefaultFromJar("groups.yml");
+            }
+            if (!new File(dataFolder, GuiLayout.FILE_NAME).isFile()) {
+                this.writeDefaultFromJar(GuiLayout.FILE_NAME);
             }
 
             this.getCommand("res").setExecutor(getCommandManager());

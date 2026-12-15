@@ -1624,7 +1624,7 @@ CommandHelp:
               - 從領地聊天頻道內踢出玩家
         reload:
           Info:
-          - '&e用法：&6/res reload [config/lang/groups/flags]'
+          - '&e用法：&6/res reload [config/lang/groups/flags/gui]'
           Description: 重新載入語言或設定檔案
         remove:
           Info:

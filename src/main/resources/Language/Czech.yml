@@ -1574,7 +1574,7 @@ CommandHelp:
         reload:
           Description: Aktualizovat soubory config,lang,groups,flags
           Info:
-          - '&ePoužití: &6/res reload [config/lang/groups/flags]'
+          - '&ePoužití: &6/res reload [config/lang/groups/flags/gui]'
         setowner:
           Description: Změnit vlastníka residence.
           Info:

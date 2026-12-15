@@ -1743,7 +1743,7 @@ CommandHelp:
         reload:
           Description: перезагрузить lang или файлы конфигурации
           Info:
-          - '&eПишите: &6/res reload [config/lang/groups/flags]'
+          - '&eПишите: &6/res reload [config/lang/groups/flags/gui]'
         setowner:
           Description: Сменить владельца резиденции
           Info:
