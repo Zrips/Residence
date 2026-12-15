@@ -1,6 +1,7 @@
 package com.bekvon.bukkit.residence.gui;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +44,8 @@ public class setFlagInfo {
     private LinkedHashMap<Flags, List<String>> description = new LinkedHashMap<Flags, List<String>>();
     private List<CMIGuiButton> buttons = new ArrayList<CMIGuiButton>();
     private boolean admin = false;
+    private FlagCategory category = null;
+    private Map<FlagCategory, Integer> categories = new EnumMap<FlagCategory, Integer>(FlagCategory.class);
 
     public setFlagInfo(ClaimedResidence residence, Player player, boolean admin) {
         this.residence = residence;
@@ -73,6 +76,30 @@ public class setFlagInfo {
 
     public Player getPlayer() {
         return this.player;
+    }
+
+    public FlagCategory getCategory() {
+        return this.category;
+    }
+
+    public void setCategory(FlagCategory category) {
+        this.category = category;
+    }
+
+    public Map<FlagCategory, Integer> getCategories() {
+        return this.categories;
+    }
+
+    private LinkedHashMap<String, Object> filterByCategory(Map<String, Object> flags) {
+        categories.clear();
+        LinkedHashMap<String, Object> filtered = new LinkedHashMap<String, Object>();
+        for (Entry<String, Object> one : flags.entrySet()) {
+            FlagCategory flagCategory = FlagCategory.getByFlag(one.getKey());
+            categories.merge(flagCategory, 1, Integer::sum);
+            if (category == null || category == flagCategory)
+                filtered.put(one.getKey(), one.getValue());
+        }
+        return filtered;
     }
 
     private void fillFlagDescriptions() {
@@ -143,10 +170,7 @@ public class setFlagInfo {
 
 //	FlagData flagData = Residence.getInstance().getFlagUtilManager().getFlagData();
 
-        LinkedHashMap<String, Object> permMap = new LinkedHashMap<String, Object>();
-        for (Entry<String, Object> one : TempPermMap.entrySet()) {
-            permMap.put(one.getKey(), one.getValue());
-        }
+        LinkedHashMap<String, Object> permMap = filterByCategory(TempPermMap);
 
         String cmdPrefix = admin ? "resadmin" : "res";
 
@@ -194,6 +218,8 @@ public class setFlagInfo {
     }
 
     private void recalculatePlayer() {
+        buttons.clear();
+
         Map<String, Boolean> globalFlags = new HashMap<String, Boolean>();
         for (Flags oneFlag : Flags.values()) {
             globalFlags.put(oneFlag.toString(), oneFlag.isEnabled());
@@ -240,10 +266,7 @@ public class setFlagInfo {
 
         TempPermMap = (LinkedHashMap<String, Object>) Residence.getInstance().getSortingManager().sortByKeyASC(TempPermMap);
 
-        LinkedHashMap<String, Object> permMap = new LinkedHashMap<String, Object>();
-        for (Entry<String, Object> one : TempPermMap.entrySet()) {
-            permMap.put(one.getKey(), one.getValue());
-        }
+        LinkedHashMap<String, Object> permMap = filterByCategory(TempPermMap);
 
         String targetPlayerName = targetPlayer == null ? "" : " " + targetPlayer;
         String cmdPrefix = admin ? "resadmin" : "res";

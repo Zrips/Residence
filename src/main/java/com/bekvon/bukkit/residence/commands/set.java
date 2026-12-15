@@ -75,7 +75,10 @@ public class set implements cmd {
                 lm.General_NoPermission.sendMessage(player);
                 return;
             }
-            Residence.getInstance().getFlagUtilManager().openSetFlagGui(player, res, resadmin, 1);
+            if (Residence.getInstance().getConfigManager().useFlagGUICategories())
+                Residence.getInstance().getFlagUtilManager().openSetFlagCategoryGui(player, res, resadmin);
+            else
+                Residence.getInstance().getFlagUtilManager().openSetFlagGui(player, res, resadmin, 1);
         });
     }
 

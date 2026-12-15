@@ -188,6 +188,7 @@ public class ConfigManager {
     protected boolean spoutEnable;
     protected boolean AutoMobRemoval;
     protected boolean useFlagGUI;
+    private boolean useFlagGUICategories;
     protected int AutoMobRemovalInterval;
     protected boolean enableLeaseMoneyAccount;
     protected boolean Couldroncompatibility;
@@ -1280,6 +1281,9 @@ public class ConfigManager {
         c.addComment("Global.GUI.Enabled", "Enable or disable flag GUI");
         useFlagGUI = c.get("Global.GUI.Enabled", true);
 
+        c.addComment("Global.GUI.Categories", "When enabled, flag GUI will ask to pick flag category first", "Set to false to show all flags in one list");
+        useFlagGUICategories = c.get("Global.GUI.Categories", true);
+
         c.addComment("Global.GUI.setTrue", "Item id and data to use when flag is set to true");
 
         CMIMaterial Mat = CMIMaterial.get(c.get("Global.GUI.setTrue", "GREEN_WOOL"));
@@ -2033,6 +2037,10 @@ public class ConfigManager {
 
     public boolean useFlagGUI() {
         return useFlagGUI;
+    }
+
+    public boolean useFlagGUICategories() {
+        return useFlagGUICategories;
     }
 
     @Deprecated

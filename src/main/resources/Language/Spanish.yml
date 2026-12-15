@@ -232,6 +232,24 @@ Language:
     #Version 22 Fields
     TurnOn: 'on'
     TurnOff: 'off'
+    Gui:
+        Back: '&eVolver a las categorías'
+        CategoryFlags: '&7Flags: &e%1'
+        Category:
+            General: General
+            Workstations: Bloques de trabajo
+            Redstone: Redstone y automatización
+            Blocks: Interacción con bloques
+            Items: Objetos y habilidades
+            Entities: Interacción con entidades
+            Vehicles: Vehículos
+            Spawning: Aparición y botín de mobs
+            Combat: Combate y daño
+            Explosions: Explosiones y destrucción
+            Players: Efectos de jugador
+            Environment: Entorno
+            Display: 'Hora, clima y visualización'
+            Other: Otros
     
 # This is the help / usage messages for each command.
 # It follows this format:
