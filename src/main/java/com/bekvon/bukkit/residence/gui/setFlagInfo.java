@@ -213,8 +213,7 @@ public class setFlagInfo {
             Set<String> possibleResPFlags = FlagPermissions.getAllPossibleFlags();
             Map<String, Boolean> temp = new HashMap<String, Boolean>();
             for (String one : possibleResPFlags) {
-                if (globalFlags.containsKey(one))
-                    temp.put(one, globalFlags.get(one));
+                temp.put(one, globalFlags.getOrDefault(one, true));
             }
             globalFlags = temp;
 
