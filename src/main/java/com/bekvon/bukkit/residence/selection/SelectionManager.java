@@ -466,8 +466,26 @@ public class SelectionManager {
         if (s == null) {
             s = new Selection(player);
             selections.put(player.getUniqueId(), s);
+        } else if (s.getPlayer() != player) {
+            s.setPlayer(player);
         }
         return s;
+    }
+
+    public void releasePlayer(Player player) {
+        Visualizer visuals = vMap.remove(player.getUniqueId());
+        if (visuals != null) {
+            visuals.clearRecords();
+        }
+        Selection s = selections.get(player.getUniqueId());
+        if (s == null) {
+            return;
+        }
+        if (s.getBaseLoc1() == null && s.getBaseLoc2() == null) {
+            selections.remove(player.getUniqueId());
+        } else {
+            s.setPlayer(null);
+        }
     }
 
     public Selection clearSelection(Player player) {
