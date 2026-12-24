@@ -841,6 +841,7 @@ public class ResidencePlayerListener implements Listener {
         ChatManager.removePlayerResidenceChat(uuid);
 
         playerPersistentData.remove(uuid);
+        plugin.getSelectionManager().releasePlayer(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
